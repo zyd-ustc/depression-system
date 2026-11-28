@@ -1356,6 +1356,41 @@ input:focus {
   padding: 0 14px;
 }
 
+.users-readonly-table .table-head,
+.users-readonly-table .table-row {
+  grid-template-columns: 80px minmax(130px, 1fr) minmax(160px, 1fr) 130px 80px minmax(160px, 1fr);
+  min-width: 780px;
+}
+
+.session-list-scroll {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.session-item.is-active {
+  background: var(--surface-muted);
+  border-color: var(--ink);
+}
+
+.hotline-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.hotline-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
 .table-head {
   min-height: 44px;
   color: var(--muted);

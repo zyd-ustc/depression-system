@@ -1,4 +1,4 @@
-# OS/editor
+# OS / Editor
 .DS_Store
 .ipynb_checkpoints/
 .vscode/
@@ -17,36 +17,24 @@ htmlcov/
 venv/
 env/
 
-# Environment/config secrets
+# Environment / secrets
 .env
 .env.*
 *.pem
 *.key
 
-# Logs/temp
+# Logs / temp
 *.log
 *.tmp
 tmp/
+
+# Frontend
 node_modules/
 dist/
 frontend/node_modules/
 frontend/dist/
 
-# Runtime/generated artifacts
-rabbitmq/data/
-data/generate/DataSyn/
-data/generate/DataSynCards/
-data/generate/DataSynBias/
-data/generate/processed/
-training/score_distill/artifacts/
-data/processed/
-data/knowledge_index.db
-data/knowledge_index.db-*
-data/profiles.jsonl
-media/
-eval/benchmark_v2/outputs/
-eval/benchmark_v2/outputs_test/
-eval/benchmark_v2/data/
-
-# Sensitive/raw datasets (do not track by default)
-data/raw/
+# Runtime SQLite databases & indexes
+data/product_app.sqlite3*
+data/knowledge_index.db*
+backups/

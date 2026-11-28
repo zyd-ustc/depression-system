@@ -15,8 +15,11 @@ def utc_now() -> str:
 def get_conn() -> sqlite3.Connection:
     db_path = Path(settings.DATABASE_URL)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=5.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
     return conn
 
 
@@ -33,20 +36,14 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
-            CREATE TABLE IF NOT EXISTS sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                token TEXT NOT NULL UNIQUE,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY(user_id) REFERENCES users(id)
-            );
-
             CREATE TABLE IF NOT EXISTS conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '新会话',
+                topic_state TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
-                FOREIGN KEY(user_id) REFERENCES users(id)
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS messages (
@@ -55,12 +52,20 @@ def init_db() -> None:
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
                 risk_level TEXT,
+                metadata_json TEXT,
                 created_at TEXT NOT NULL,
-                FOREIGN KEY(conversation_id) REFERENCES conversations(id)
+                FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             );
+
+            CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
+                ON conversations(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_messages_conv_id
+                ON messages(conversation_id, id ASC);
             """
         )
-        _ensure_column(conn, "conversations", "topic_state", "TEXT")
+        _ensure_column(conn, "conversations", "title", "TEXT NOT NULL DEFAULT '新会话'")
+        _ensure_column(conn, "conversations", "topic_state", "TEXT NOT NULL DEFAULT '{}'")
         _ensure_column(conn, "messages", "metadata_json", "TEXT")
 
 

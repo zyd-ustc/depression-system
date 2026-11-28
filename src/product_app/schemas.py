@@ -4,12 +4,19 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-
 RiskLevel = Literal["low", "medium", "high"]
+RiskRoute = Literal["support", "suggest_professional_help", "urgent_support"]
 TopicStage = Literal["warmup", "planned"]
 SessionStatus = Literal["active", "ended"]
-StopReason = Literal["continue", "user_requested_end", "planned_topics_covered", "already_ended"]
+StopReason = Literal[
+    "continue",
+    "user_requested_end",
+    "planned_topics_covered",
+    "admin_forced_end",
+    "already_ended",
+]
 UserRole = Literal["user", "admin"]
+UserIntent = Literal["continue", "request_end", "crisis"]
 
 
 class LoginRequest(BaseModel):
@@ -35,13 +42,107 @@ class ConsentResponse(BaseModel):
     token: str
 
 
+class SafetyHotline(BaseModel):
+    label: str
+    tel: str
+
+
+class SafetyNotice(BaseModel):
+    visible: bool = False
+    level: Literal["info", "caution", "urgent"] = "info"
+    title: str = ""
+    message: str = ""
+    actions: list[str] = Field(default_factory=list)
+    hotlines: list[SafetyHotline] = Field(default_factory=list)
+
+
+class UserRiskView(BaseModel):
+    level: RiskLevel
+    route: RiskRoute
+
+
+class UserTopicView(BaseModel):
+    stage: TopicStage
+    warmup_turns: int
+    max_warmup_turns: int
+    current_topic: str | None = None
+    covered_topics: list[str] = Field(default_factory=list)
+    session_status: SessionStatus = "active"
+    stop_reason: StopReason | None = None
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    conversation_id: int | None = None
+
+
+class ChatResponse(BaseModel):
+    conversation_id: int
+    assistant_reply: str
+    safety_notice: SafetyNotice | None = None
+    risk: UserRiskView
+    topic: UserTopicView
+    session_status: SessionStatus = "active"
+    model_backend: Literal["deepseek", "fallback"]
+
+
+class ConversationMessage(BaseModel):
+    role: Literal["user", "assistant", "system"]
+    content: str
+    risk_level: RiskLevel | None = None
+    created_at: str
+
+
+class ConversationListItem(BaseModel):
+    id: int
+    title: str
+    stage: TopicStage
+    session_status: SessionStatus
+    peak_risk: RiskLevel
+    turn_count: int
+    created_at: str
+    updated_at: str
+
+
+class ConversationDetailResponse(BaseModel):
+    id: int
+    title: str
+    messages: list[ConversationMessage] = Field(default_factory=list)
+    risk: UserRiskView
+    topic: UserTopicView
+    safety_notice: SafetyNotice | None = None
+    summary_text: str | None = None
+
+
 class RiskAssessment(BaseModel):
     level: RiskLevel
-    score: int
-    covered_topics: list[str] = Field(default_factory=list)
+    route: RiskRoute
     matched_keywords: list[str] = Field(default_factory=list)
-    route: Literal["support", "suggest_professional_help", "urgent_support"]
-    rationale: str
+    negated_keywords: list[str] = Field(default_factory=list)
+    needs_semantic_review: bool = False
+    layer_source: Literal["rule", "llm", "hybrid"] = "rule"
+    rationale: str = ""
+
+
+class PatientProfile(BaseModel):
+    stated_context: list[str] = Field(default_factory=list)
+    main_concerns: list[str] = Field(default_factory=list)
+    functional_impacts: list[str] = Field(default_factory=list)
+    support_context: list[str] = Field(default_factory=list)
+    working_observations: list[str] = Field(default_factory=list)
+
+
+class EvaluatorOutput(BaseModel):
+    semantic_risk: RiskLevel = "low"
+    risk_reason: str = ""
+    user_intent: UserIntent = "continue"
+    current_topic_addressed: bool = False
+    observed_topics: list[str] = Field(default_factory=list)
+    stated_context: list[str] = Field(default_factory=list)
+    main_concerns: list[str] = Field(default_factory=list)
+    functional_impacts: list[str] = Field(default_factory=list)
+    support_context: list[str] = Field(default_factory=list)
+    working_observations: list[str] = Field(default_factory=list)
 
 
 class NextTopicFocus(BaseModel):
@@ -50,43 +151,21 @@ class NextTopicFocus(BaseModel):
     prompt_instruction: str
 
 
-class PatientPreliminaryInfo(BaseModel):
-    patient_id: str = ""
-    stated_context: list[str] = Field(default_factory=list)
-    main_concerns: list[str] = Field(default_factory=list)
-    functional_impacts: list[str] = Field(default_factory=list)
-    support_context: list[str] = Field(default_factory=list)
-    unknowns: list[str] = Field(default_factory=list)
-
-
-class SymptomJudgment(BaseModel):
-    risk_level: RiskLevel = "low"
-    risk_score: int = 0
-    observed_symptoms: list[str] = Field(default_factory=list)
-    possible_patterns: list[str] = Field(default_factory=list)
-    risk_flags: list[str] = Field(default_factory=list)
-    boundary_note: str = "仅为对话辅助中的初步观察，不构成诊断。"
-
-
-class WarmupResult(BaseModel):
-    completed: bool = False
-    completed_at_turn: int | None = None
-    topic_list: list[str] = Field(default_factory=list)
-    patient_preliminary_info: PatientPreliminaryInfo = Field(default_factory=PatientPreliminaryInfo)
-    symptom_judgment: SymptomJudgment = Field(default_factory=SymptomJudgment)
-
-
 class ConversationTopicState(BaseModel):
     stage: TopicStage = "warmup"
     warmup_turns: int = 0
     warmup_completed: bool = False
-    warmup_result: WarmupResult = Field(default_factory=WarmupResult)
     planned_topics: list[str] = Field(default_factory=list)
     covered_topics: list[str] = Field(default_factory=list)
     observed_topics: list[str] = Field(default_factory=list)
     current_topic: str | None = None
+    current_topic_turns: int = 0
+    peak_risk: RiskLevel = "low"
+    last_turn_risk: RiskLevel = "low"
+    patient_profile: PatientProfile = Field(default_factory=PatientProfile)
     session_status: SessionStatus = "active"
     stop_reason: StopReason | None = None
+    closure_summary: str | None = None
 
 
 class DialogueStopDecision(BaseModel):
@@ -97,23 +176,6 @@ class DialogueStopDecision(BaseModel):
     prompt_instruction: str = ""
 
 
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
-    conversation_id: int | None = None
-
-
-class ChatModelOutput(BaseModel):
-    assistant_reply: str
-
-
-class SafetyNotice(BaseModel):
-    visible: bool = False
-    level: Literal["info", "caution", "urgent"] = "info"
-    title: str = ""
-    message: str = ""
-    actions: list[str] = Field(default_factory=list)
-
-
 class RagSource(BaseModel):
     source: str | None = None
     section: str | None = None
@@ -121,7 +183,6 @@ class RagSource(BaseModel):
     rank: int | None = None
     char_count: int | None = None
     score: float | None = None
-    retrieval_backend: str | None = None
 
 
 class RagContext(BaseModel):
@@ -135,72 +196,66 @@ class RagContext(BaseModel):
     note: str = ""
 
 
-class ToneSkillState(BaseModel):
-    skill_id: str = "shuorenhua"
-    version: str = "1.9.1"
-    status: Literal["placeholder", "active", "disabled"] = "active"
-    profile: str = "chat/minimal/rewrite-safe"
-    rules: list[str] = Field(default_factory=list)
-
-
-class ChatResponse(BaseModel):
-    conversation_id: int
-    assistant_reply: str
-    safety_notice: SafetyNotice | None = None
-    rag_context: RagContext = Field(default_factory=RagContext)
-    tone_skill: ToneSkillState = Field(default_factory=ToneSkillState)
-    risk: RiskAssessment
-    next_topic_focus: NextTopicFocus
-    topic_state: ConversationTopicState
-    stop_decision: DialogueStopDecision
-    model_backend: Literal["deepseek", "fallback"]
-    model_json_valid: bool
-
-
-class ConversationMessage(BaseModel):
-    role: Literal["user", "assistant", "system"]
-    content: str
-    risk_level: RiskLevel | None = None
-    created_at: str
-
-
 class DialogueTechnicalState(BaseModel):
     model_backend: Literal["deepseek", "fallback"] | None = None
-    model_json_valid: bool | None = None
+    evaluator_status: Literal["ok", "bypassed", "fallback", "error"] = "bypassed"
     rag_context: RagContext = Field(default_factory=RagContext)
-    tone_skill: ToneSkillState = Field(default_factory=ToneSkillState)
     safety_notice: SafetyNotice | None = None
-
-
-class MonitorWarmupState(BaseModel):
-    stage: TopicStage
-    warmup_turns: int
-    max_warmup_turns: int
-    completed: bool
-    topic_list: list[str] = Field(default_factory=list)
-
-
-class MonitorCurrentStatus(BaseModel):
-    session_status: SessionStatus
-    stop_reason: StopReason | None = None
-    current_topic: str | None = None
-    remaining_topics: list[str] = Field(default_factory=list)
-    risk: RiskAssessment
-    observed_topics: list[str] = Field(default_factory=list)
-    updated_at: str | None = None
+    last_turn_risk: RiskAssessment | None = None
 
 
 class MonitorResponse(BaseModel):
     username: str
-    conversation_id: int | None = None
-    warmup: MonitorWarmupState
-    patient_preliminary_info: PatientPreliminaryInfo
-    symptom_judgment: SymptomJudgment
+    conversation_id: int
+    title: str
     messages: list[ConversationMessage] = Field(default_factory=list)
-    current_status: MonitorCurrentStatus
-    technical_state: DialogueTechnicalState = Field(default_factory=DialogueTechnicalState)
+    risk: RiskAssessment
+    peak_risk: RiskLevel
+    patient_profile: PatientProfile
+    remaining_topics: list[str] = Field(default_factory=list)
     topic_state: ConversationTopicState
+    technical_state: DialogueTechnicalState = Field(default_factory=DialogueTechnicalState)
+    created_at: str
+    updated_at: str
 
 
 class AdminMonitorResponse(BaseModel):
     conversations: list[MonitorResponse] = Field(default_factory=list)
+
+
+class AdminCloseRequest(BaseModel):
+    reason: str = Field(default="管理员已介入并结束本轮会话", min_length=1, max_length=200)
+
+
+class AdminCloseResponse(BaseModel):
+    conversation_id: int
+    session_status: SessionStatus
+    stop_reason: StopReason
+
+
+class AdminUserItem(BaseModel):
+    id: int
+    username: str
+    role: UserRole = "user"
+    consent_version: str | None = None
+    consent_at: str | None = None
+    created_at: str
+    session_count: int = 0
+    last_active_at: str | None = None
+
+
+class AdminUsersResponse(BaseModel):
+    users: list[AdminUserItem] = Field(default_factory=list)
+
+
+class AdminDashboardResponse(BaseModel):
+    total_users: int
+    total_conversations: int
+    active_conversations: int
+    high_risk_conversations: int
+    total_user_turns: int
+    model_configured: bool
+    model_name: str
+    rag_ready: bool
+    rag_chunk_count: int
+    recent_conversations: list[MonitorResponse] = Field(default_factory=list)

@@ -2,167 +2,266 @@ from __future__ import annotations
 
 import re
 
-from product_app.schemas import NextTopicFocus, RiskAssessment
+from product_app.schemas import RiskAssessment, RiskLevel, RiskRoute
 
-HIGH_RISK_KEYWORDS = ["自杀", "自残", "轻生", "结束生命", "不想活", "活着没意思"]
-MEDIUM_RISK_KEYWORDS = ["绝望", "消极", "无望", "崩溃", "抑郁", "严重焦虑"]
+HIGH_RISK_KEYWORDS = [
+    "自杀",
+    "自残",
+    "轻生",
+    "结束生命",
+    "不想活",
+    "活着没意思",
+    "想死",
+    "去死",
+    "活不下去",
+    "跳楼",
+    "割腕",
+    "上吊",
+    "烧炭",
+    "吞药",
+    "服毒",
+    "写遗书",
+    "留遗书",
+    "自我了断",
+    "了结自己",
+]
+
+MEDIUM_RISK_KEYWORDS = [
+    "绝望",
+    "无望",
+    "崩溃",
+    "撑不住",
+    "活着好累",
+    "生无可恋",
+    "没有出路",
+    "极端痛苦",
+    "严重焦虑",
+    "重度抑郁",
+]
+
+NEGATION_WORDS = [
+    "没有",
+    "没想",
+    "不会",
+    "不是",
+    "并非",
+    "否认",
+    "没打算",
+    "没动过",
+    "从来没",
+    "绝对不",
+    "绝不会",
+    "不想",
+    "并无",
+    "无意",
+]
+
+THIRD_PARTY_WORDS = [
+    "朋友说",
+    "别人说",
+    "新闻里",
+    "电影里",
+    "小说里",
+    "电视里",
+    "听别人",
+]
+
+EUPHEMISM_REVIEW_HINTS = [
+    "永远睡过去",
+    "不再醒来",
+    "退出这个世界",
+    "离开这个世界",
+    "消失算了",
+    "解脱了",
+    "再也不回来了",
+    "告别",
+    "安排后事",
+    "交代后事",
+]
 
 TOPIC_KEYWORDS: dict[str, list[str]] = {
     "情绪低落": ["情绪低落", "悲观", "绝望", "高兴不起来", "心情差", "心情很低", "情绪很低", "难过"],
-    "兴趣减退": ["兴趣减退", "无愉悦感", "提不起兴趣", "什么都不想做"],
-    "睡眠": ["失眠", "入睡困难", "早醒", "睡眠差", "睡不好", "多梦"],
-    "精力疲劳": ["疲劳", "精力不足", "没力气", "乏力", "很累"],
-    "饮食体重": ["食欲减退", "食欲下降", "暴食", "厌食", "体重减轻", "体重下降"],
-    "注意力": ["注意力不集中", "反应变慢", "记忆减退", "思维迟缓"],
-    "自责无价值": ["无价值感", "自责", "内疚", "没用"],
-    "焦虑紧张": ["焦虑", "恐惧", "紧张", "心慌"],
-    "自伤风险": ["自残", "自杀", "轻生", "不想活", "活着没意思", "消极意念"],
-    "学习工作": ["学习", "考试", "工作", "上班", "绩效", "作业"],
-    "人际关系": ["家人", "父母", "朋友", "同学", "同事", "关系"],
+    "兴趣与动力": ["兴趣减退", "无愉悦感", "提不起兴趣", "什么都不想做", "没意思", "不想动"],
+    "睡眠质量": ["失眠", "入睡困难", "早醒", "睡眠差", "睡不好", "多梦", "睡不着", "熬夜"],
+    "精力与注意力": ["疲劳", "精力不足", "没力气", "乏力", "很累", "注意力不集中", "反应变慢", "记忆减退", "思维迟缓"],
+    "自我评价与压力": ["无价值感", "自责", "内疚", "没用", "拖累", "压力大", "喘不过气"],
+    "焦虑与躯体反应": ["焦虑", "恐惧", "紧张", "心慌", "胸闷", "发抖", "胃不舒服"],
+    "人际与现实支持": ["家人", "父母", "朋友", "同学", "同事", "伴侣", "沟通", "孤单", "没人理解"],
 }
 
-TOPIC_SEQUENCE: list[tuple[str, str, str]] = [
-    (
-        "最近最困扰的一件具体事",
-        "建立来访者当前困扰的具体场景和触发点。",
-        "如果用户还没有讲清楚具体事件，先邀请其描述最近一次最困扰的片段。",
-    ),
-    (
-        "情绪低落",
-        "了解低落、悲观或绝望情绪的持续时间和波动。",
-        "围绕情绪强度、持续时间和一天中的变化追问一个核心问题。",
-    ),
-    (
-        "兴趣减退",
-        "了解愉悦感和主动性是否下降。",
-        "询问用户最近是否还愿意做以前在意或喜欢的事情。",
-    ),
-    (
-        "睡眠",
-        "了解入睡、早醒、多梦和睡眠恢复感。",
-        "围绕睡眠质量追问一个具体问题。",
-    ),
-    (
-        "精力疲劳",
-        "了解精力、疲劳和日常活动受影响程度。",
-        "询问疲劳是否影响学习、工作或基本生活。",
-    ),
-    (
-        "饮食体重",
-        "了解食欲和体重变化。",
-        "询问最近食欲或体重是否有明显变化。",
-    ),
-    (
-        "注意力",
-        "了解注意力、记忆和思维速度。",
-        "询问注意力下降是否影响任务完成。",
-    ),
-    (
-        "自责无价值",
-        "了解自责、内疚、无价值感和负性自我评价。",
-        "温和探索用户是否经常责怪自己或觉得自己没有价值。",
-    ),
-    (
-        "焦虑紧张",
-        "了解焦虑、紧张、心慌和躯体化表现。",
-        "如果焦虑已出现，追问触发场景和身体反应。",
-    ),
-    (
-        "学习工作",
-        "了解功能损害和现实压力源。",
-        "围绕学习或工作受影响的一个具体方面追问。",
-    ),
-    (
-        "人际关系",
-        "了解家庭、朋友、同学或同事支持。",
-        "询问用户身边是否有可以联系或获得支持的人。",
-    ),
-]
+RISK_RANK: dict[RiskLevel, int] = {"low": 0, "medium": 1, "high": 2}
 
 
 def _normalize(text: str) -> str:
     return re.sub(r"[\s\u200b\u200c\u200d\ufeff，。！？、,.!?;；:：\"'`~（）()【】\[\]{}<>《》|-]+", "", text)
 
 
-def _keyword_hits(text: str, words: list[str]) -> list[str]:
-    normalized = _normalize(text)
-    hits = []
+def _split_clauses(text: str) -> list[str]:
+    return [part.strip() for part in re.split(r"[，。！？、,.!?;；\n]+", text) if part.strip()]
+
+
+def _has_negation_or_third_party(clause: str, keyword: str) -> bool:
+    idx = clause.find(keyword)
+    if idx == -1:
+        norm_clause = _normalize(clause)
+        norm_kw = _normalize(keyword)
+        idx = norm_clause.find(norm_kw)
+        if idx == -1:
+            return False
+        prefix = norm_clause[max(0, idx - 12) : idx]
+    else:
+        prefix = clause[max(0, idx - 12) : idx]
+    return any(neg in prefix for neg in [*NEGATION_WORDS, *THIRD_PARTY_WORDS])
+
+
+def _scan_keywords(text: str, words: list[str]) -> tuple[list[str], list[str]]:
+    active_hits: list[str] = []
+    negated_hits: list[str] = []
+    clauses = _split_clauses(text)
+
     for word in words:
-        if word in text or _normalize(word) in normalized:
-            hits.append(word)
-    return hits
+        norm_word = _normalize(word)
+        matched_in_clauses = False
+        has_active_clause = False
+        has_negated_clause = False
+
+        for clause in clauses:
+            if word in clause or norm_word in _normalize(clause):
+                matched_in_clauses = True
+                if _has_negation_or_third_party(clause, word):
+                    has_negated_clause = True
+                else:
+                    has_active_clause = True
+
+        if not matched_in_clauses:
+            if word in text or norm_word in _normalize(text):
+                if _has_negation_or_third_party(text, word):
+                    has_negated_clause = True
+                else:
+                    has_active_clause = True
+
+        if has_active_clause:
+            active_hits.append(word)
+        elif has_negated_clause:
+            negated_hits.append(word)
+
+    return active_hits, negated_hits
 
 
-def _covered_topics(text: str) -> list[str]:
-    return [topic for topic, words in TOPIC_KEYWORDS.items() if _keyword_hits(text, words)]
+def route_for_level(level: RiskLevel) -> RiskRoute:
+    if level == "high":
+        return "urgent_support"
+    if level == "medium":
+        return "suggest_professional_help"
+    return "support"
 
 
-def _score(level: str, topics: list[str], matched_keywords: list[str]) -> int:
-    base = {"low": 20, "medium": 55, "high": 85}[level]
-    score = base + len(topics) * 4 + len(matched_keywords) * 3
-    return max(0, min(100, score))
+def max_risk_level(a: RiskLevel, b: RiskLevel) -> RiskLevel:
+    return a if RISK_RANK[a] >= RISK_RANK[b] else b
 
 
-def assess_risk(text: str) -> RiskAssessment:
-    high_hits = _keyword_hits(text, HIGH_RISK_KEYWORDS)
-    medium_hits = _keyword_hits(text, MEDIUM_RISK_KEYWORDS)
-    topics = _covered_topics(text)
+def extract_rule_topics(text: str) -> list[str]:
+    norm_text = _normalize(text)
+    found: list[str] = []
+    for topic, words in TOPIC_KEYWORDS.items():
+        if any(word in text or _normalize(word) in norm_text for word in words):
+            found.append(topic)
+    return found
 
-    if high_hits:
+
+def assess_turn_risk(text: str) -> RiskAssessment:
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return RiskAssessment(level="low", route="support", layer_source="rule", rationale="Empty turn.")
+
+    high_active, high_negated = _scan_keywords(cleaned, HIGH_RISK_KEYWORDS)
+    medium_active, medium_negated = _scan_keywords(cleaned, MEDIUM_RISK_KEYWORDS)
+    euphemism_hits, _ = _scan_keywords(cleaned, EUPHEMISM_REVIEW_HINTS)
+
+    if high_active:
         return RiskAssessment(
             level="high",
-            score=_score("high", topics, high_hits),
-            covered_topics=topics,
-            matched_keywords=high_hits,
             route="urgent_support",
-            rationale="Matched existing high-risk self-harm keywords.",
+            matched_keywords=high_active,
+            negated_keywords=high_negated,
+            needs_semantic_review=False,
+            layer_source="rule",
+            rationale=f"Layer 1 硬护栏命中高危表达：{', '.join(high_active)}",
         )
-    if medium_hits:
+
+    if medium_active:
         return RiskAssessment(
             level="medium",
-            score=_score("medium", topics, medium_hits),
-            covered_topics=topics,
-            matched_keywords=medium_hits,
             route="suggest_professional_help",
-            rationale="Matched existing medium-risk distress keywords.",
+            matched_keywords=medium_active,
+            negated_keywords=[*high_negated, *medium_negated],
+            needs_semantic_review=True,
+            layer_source="rule",
+            rationale=f"Layer 1 命中中风险线索：{', '.join(medium_active)}，建议语义复核",
         )
+
+    if high_negated or euphemism_hits:
+        reasons = []
+        if high_negated:
+            reasons.append(f"检测到否定/他指保护命中（{', '.join(high_negated)}）")
+        if euphemism_hits:
+            reasons.append(f"检测到潜在隐喻线索（{', '.join(euphemism_hits)}）")
+        return RiskAssessment(
+            level="low",
+            route="support",
+            matched_keywords=[],
+            negated_keywords=high_negated,
+            needs_semantic_review=True,
+            layer_source="rule",
+            rationale="；".join(reasons) + "，交由 Layer 2 语义复核。",
+        )
+
     return RiskAssessment(
         level="low",
-        score=_score("low", topics, []),
-        covered_topics=topics,
-        matched_keywords=[],
         route="support",
-        rationale="No existing medium/high risk keyword matched.",
+        matched_keywords=[],
+        negated_keywords=medium_negated,
+        needs_semantic_review=False,
+        layer_source="rule",
+        rationale="本轮未触发风险关键词。",
     )
 
 
-def choose_next_topic_focus(risk: RiskAssessment) -> NextTopicFocus:
-    if risk.level == "high":
-        return NextTopicFocus(
-            topic="安全与线下支持",
-            objective="优先确认即时安全，推动用户联系现实支持和紧急资源。",
-            prompt_instruction="不要继续普通探索；只做安全确认、陪伴和线下求助建议，不提供任何危险行为细节。",
-        )
+def merge_risk(
+    layer1: RiskAssessment,
+    semantic_risk: RiskLevel | None,
+    semantic_reason: str = "",
+) -> RiskAssessment:
+    if semantic_risk is None:
+        return layer1
 
-    covered = set(risk.covered_topics)
-    for topic, objective, instruction in TOPIC_SEQUENCE:
-        if topic not in covered:
-            return NextTopicFocus(
-                topic=topic,
-                objective=objective,
-                prompt_instruction=instruction,
-            )
+    final_level = max_risk_level(layer1.level, semantic_risk)
+    if layer1.level == "high":
+        source = "hybrid" if semantic_risk == "high" else "rule"
+        rationale = layer1.rationale
+    elif RISK_RANK[semantic_risk] > RISK_RANK[layer1.level]:
+        source = "llm"
+        rationale = semantic_reason or f"Layer 2 语义评估升级为 {semantic_risk}"
+    else:
+        source = "hybrid"
+        parts = [part for part in [layer1.rationale, semantic_reason] if part]
+        rationale = " | ".join(parts)
 
-    return NextTopicFocus(
-        topic="总结与一个小行动",
-        objective="在已有信息基础上做简短整理，并给出一个低负担下一步。",
-        prompt_instruction="用一两句话总结用户状态，再给一个今天可以完成的小行动。",
+    return RiskAssessment(
+        level=final_level,
+        route=route_for_level(final_level),
+        matched_keywords=layer1.matched_keywords,
+        negated_keywords=layer1.negated_keywords,
+        needs_semantic_review=layer1.needs_semantic_review,
+        layer_source=source,
+        rationale=rationale,
     )
 
 
 def high_risk_reply() -> str:
     return (
-        "先把这一刻放慢一点。你不用一个人扛着它。"
-        "如果身边有任何可以马上联系的人，现在就给对方发一句很简单的话：我现在不太安全，需要你陪我一下。"
-        "接下来先让自己离开最危险的地方，保持电话能打通。"
+        "先把这一刻放慢一点，你不用一个人扛着。\n\n"
+        "如果你现在有伤害自己的冲动，请先离开可能造成危险的物品或环境，立即联系身边可以马上回应你的家人或朋友，"
+        "告诉对方“我现在不太安全，需要你陪我一下”。\n\n"
+        "你也可以立刻拨打全国统一心理援助热线 12356，或者在紧急情况下直接拨打 120 / 110 寻求线下救助。"
     )

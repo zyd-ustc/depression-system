@@ -1,17 +1,19 @@
 import type {
   ChatResponse,
-  ConversationTopicState,
-  DialogueStopDecision,
-  MonitorResponse,
-  NextTopicFocus,
-  RagContext,
-  RiskAssessment,
+  ConversationDetailResponse,
+  ConversationListItem,
   SafetyNotice,
-  ToneSkillState,
+  UserRiskView,
+  UserTopicView,
 } from '@/api/types';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { sendChat } from '@/api/chat';
+import {
+  fetchConversation,
+  fetchConversations,
+  fetchLatestConversation,
+  streamChat,
+} from '@/api/chat';
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -21,79 +23,102 @@ export interface ChatMessage {
 
 export const useChatStore = defineStore('chat', () => {
   const messages = ref<ChatMessage[]>([]);
+  const conversations = ref<ConversationListItem[]>([]);
   const loading = ref(false);
-  const risk = ref<RiskAssessment | null>(null);
-  const nextTopic = ref<NextTopicFocus | null>(null);
-  const topicState = ref<ConversationTopicState | null>(null);
-  const stopDecision = ref<DialogueStopDecision | null>(null);
+  const risk = ref<UserRiskView | null>(null);
+  const topic = ref<UserTopicView | null>(null);
   const safetyNotice = ref<SafetyNotice | null>(null);
-  const ragContext = ref<RagContext | null>(null);
-  const toneSkill = ref<ToneSkillState | null>(null);
   const modelBackend = ref<'deepseek' | 'fallback' | null>(null);
-  const modelJsonValid = ref<boolean | null>(null);
   const conversationId = ref<number | null>(null);
+  const conversationTitle = ref<string>('新会话');
+  const summaryText = ref<string | null>(null);
 
   function append(role: ChatMessage['role'], content: string) {
     messages.value.push({ role, content, createdAt: new Date().toISOString() });
+    return messages.value.length - 1;
   }
 
-  function applyResponse(response: ChatResponse) {
-    conversationId.value = response.conversation_id;
-    append('assistant', response.assistant_reply);
-    risk.value = response.risk;
-    safetyNotice.value = response.safety_notice;
-    ragContext.value = response.rag_context;
-    toneSkill.value = response.tone_skill;
-    nextTopic.value = response.next_topic_focus;
-    topicState.value = response.topic_state;
-    stopDecision.value = response.stop_decision;
-    modelBackend.value = response.model_backend;
-    modelJsonValid.value = response.model_json_valid;
-  }
-
-  function hydrateFromMonitor(response: MonitorResponse) {
-    conversationId.value = response.conversation_id;
-    messages.value = response.messages.map(item => ({
+  function hydrateDetail(detail: ConversationDetailResponse) {
+    conversationId.value = detail.id;
+    conversationTitle.value = detail.title || '新会话';
+    messages.value = detail.messages.map(item => ({
       role: item.role,
       content: item.content,
       createdAt: item.created_at,
     }));
-    risk.value = response.current_status.risk;
-    topicState.value = response.topic_state;
-    nextTopic.value = response.current_status.current_topic
-      ? {
-          topic: response.current_status.current_topic,
-          objective: '',
-          prompt_instruction: '',
-        }
-      : null;
-    stopDecision.value = response.current_status.stop_reason
-      ? {
-          should_stop: response.current_status.session_status === 'ended',
-          reason: response.current_status.stop_reason,
-          report_required: false,
-          rationale: '',
-          prompt_instruction: '',
-        }
-      : null;
-    safetyNotice.value = null;
-    ragContext.value = null;
-    toneSkill.value = null;
-    modelBackend.value = null;
-    modelJsonValid.value = null;
+    risk.value = detail.risk;
+    topic.value = detail.topic;
+    safetyNotice.value = detail.safety_notice;
+    summaryText.value = detail.summary_text;
   }
 
-  async function send(message: string) {
+  async function loadConversations() {
+    try {
+      conversations.value = await fetchConversations();
+    }
+    catch {
+      conversations.value = [];
+    }
+  }
+
+  async function selectConversation(id: number) {
+    const detail = await fetchConversation(id);
+    hydrateDetail(detail);
+  }
+
+  async function loadLatestConversation() {
+    const detail = await fetchLatestConversation();
+    hydrateDetail(detail);
+    return detail;
+  }
+
+  function applyDone(response: ChatResponse) {
+    conversationId.value = response.conversation_id;
+    risk.value = response.risk;
+    topic.value = response.topic;
+    safetyNotice.value = response.safety_notice;
+    modelBackend.value = response.model_backend;
+    if (response.topic.session_status === 'ended') {
+      summaryText.value = response.assistant_reply;
+    }
+  }
+
+  async function sendStream(message: string) {
     append('user', message);
+    const assistantIndex = append('assistant', '');
     loading.value = true;
     try {
-      const response = await sendChat(message, conversationId.value);
-      applyResponse(response);
+      await streamChat(message, conversationId.value, {
+        onMeta(meta) {
+          conversationId.value = meta.conversation_id;
+          risk.value = meta.risk;
+          topic.value = meta.topic;
+          safetyNotice.value = meta.safety_notice;
+          modelBackend.value = meta.model_backend;
+        },
+        onDelta(text) {
+          const target = messages.value[assistantIndex];
+          if (target) {
+            target.content += text;
+          }
+        },
+        onDone(done) {
+          const target = messages.value[assistantIndex];
+          if (target && done.assistant_reply) {
+            target.content = done.assistant_reply;
+          }
+          applyDone(done);
+        },
+      });
+      await loadConversations();
     }
     catch (error) {
-      const message = error instanceof Error ? error.message.trim() : '';
-      const text = message ? `请求失败：${message}` : '请求失败：网络或服务未返回错误信息';
-      append('system', text);
+      const target = messages.value[assistantIndex];
+      if (target && !target.content.trim()) {
+        messages.value.splice(assistantIndex, 1);
+      }
+      const text = error instanceof Error ? error.message.trim() : '';
+      append('system', text ? `请求失败：${text}` : '请求失败：网络或服务未返回错误信息');
       throw error;
     }
     finally {
@@ -103,34 +128,32 @@ export const useChatStore = defineStore('chat', () => {
 
   function clear() {
     conversationId.value = null;
+    conversationTitle.value = '新会话';
     messages.value = [];
     risk.value = null;
-    nextTopic.value = null;
-    topicState.value = null;
-    stopDecision.value = null;
+    topic.value = null;
     safetyNotice.value = null;
-    ragContext.value = null;
-    toneSkill.value = null;
     modelBackend.value = null;
-    modelJsonValid.value = null;
+    summaryText.value = null;
   }
 
   return {
     messages,
+    conversations,
     conversationId,
+    conversationTitle,
     loading,
     risk,
-    nextTopic,
-    topicState,
-    stopDecision,
+    topic,
     safetyNotice,
-    ragContext,
-    toneSkill,
     modelBackend,
-    modelJsonValid,
+    summaryText,
     append,
-    hydrateFromMonitor,
-    send,
+    hydrateDetail,
+    loadConversations,
+    selectConversation,
+    loadLatestConversation,
+    sendStream,
     clear,
   };
 });

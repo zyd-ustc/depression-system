@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { AudioOutlined, SendOutlined, SmileOutlined } from '@ant-design/icons-vue';
+import { SendOutlined } from '@ant-design/icons-vue';
 import { ref } from 'vue';
 
 const props = defineProps<{
   loading?: boolean;
-  disabled?: boolean;
+  ended?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -14,7 +14,7 @@ const emit = defineEmits<{
 const value = ref('');
 
 function submit() {
-  if (props.disabled) {
+  if (props.loading) {
     return;
   }
   const message = value.value.trim();
@@ -33,24 +33,13 @@ function submit() {
       v-model:value="value"
       class="sender-input"
       :auto-size="{ minRows: 2, maxRows: 6 }"
-      :disabled="disabled"
-      :placeholder="disabled ? '本轮对话已结束' : '写下此刻最真实的一句话'"
+      :placeholder="ended ? '本轮已收束，如需补充或需要紧急支持可继续输入，或点击左侧开始新会话' : '写下此刻最真实的一句话'"
       aria-describedby="sender-help"
       @keydown.meta.enter.prevent="submit"
       @keydown.ctrl.enter.prevent="submit"
     />
-    <div class="sender-tools" aria-label="消息工具">
-      <a-button type="text" shape="circle" aria-label="语音输入">
-        <template #icon>
-          <AudioOutlined />
-        </template>
-      </a-button>
-      <a-button type="text" shape="circle" aria-label="表情">
-        <template #icon>
-          <SmileOutlined />
-        </template>
-      </a-button>
-      <a-button type="primary" shape="circle" html-type="submit" :loading="loading" :disabled="disabled" aria-label="发送消息">
+    <div class="sender-tools" aria-label="消息发送">
+      <a-button type="primary" shape="circle" html-type="submit" :loading="loading" aria-label="发送消息">
         <template #icon>
           <SendOutlined />
         </template>

@@ -32,12 +32,6 @@ const router = createRouter({
       component: () => import('@/pages/summary/index.vue'),
     },
     {
-      path: '/settings',
-      name: 'settings',
-      meta: { requiresAuth: true },
-      component: () => import('@/pages/settings/index.vue'),
-    },
-    {
       path: '/about',
       name: 'about',
       component: () => import('@/pages/about/index.vue'),
@@ -59,22 +53,16 @@ const router = createRouter({
       component: () => import('@/pages/admin/dashboard.vue'),
     },
     {
-      path: '/admin/users',
-      name: 'admin-users',
-      meta: { requiresAuth: true, requiresAdmin: true },
-      component: () => import('@/pages/admin/users.vue'),
-    },
-    {
       path: '/admin/sessions',
       name: 'admin-sessions',
       meta: { requiresAuth: true, requiresAdmin: true },
       component: () => import('@/pages/admin/sessions.vue'),
     },
     {
-      path: '/admin/kb',
-      name: 'admin-kb',
+      path: '/admin/users',
+      name: 'admin-users',
       meta: { requiresAuth: true, requiresAdmin: true },
-      component: () => import('@/pages/admin/kb.vue'),
+      component: () => import('@/pages/admin/users.vue'),
     },
     {
       path: '/monitor',
@@ -87,7 +75,7 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach(to => {
+router.beforeEach((to) => {
   const userStore = useUserStore();
   if (to.meta.requiresAuth && !userStore.isAuthed) {
     return { name: 'login', query: { redirect: to.fullPath } };

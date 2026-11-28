@@ -1,0 +1,17 @@
+[Unit]
+Description=Depression Support Dialogue Harness Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/depression-system
+EnvironmentFile=/opt/depression-system/.env.product
+Environment=PYTHONPATH=/opt/depression-system/src
+ExecStart=/opt/depression-system/.venv/bin/uvicorn product_app.main:app --host ${HOST} --port ${PORT} --workers 1
+Restart=always
+RestartSec=3
+User=www-data
+Group=www-data
+
+[Install]
+WantedBy=multi-user.target

@@ -2,14 +2,20 @@ from __future__ import annotations
 
 import re
 
-from product_app.schemas import ConversationTopicState, DialogueStopDecision, NextTopicFocus, RiskAssessment
+from product_app.schemas import (
+    ConversationTopicState,
+    DialogueStopDecision,
+    EvaluatorOutput,
+    NextTopicFocus,
+    RiskAssessment,
+)
 
 END_FOCUS = NextTopicFocus(
     topic="结束与咨询报告",
-    objective="自然结束本轮咨询，并输出完整、专业、可执行的本轮小结。",
+    objective="自然结束本轮对话，并输出简洁清晰的收束总结与低负担小行动。",
     prompt_instruction=(
-        "不要继续追问新话题。先确认本轮对话到这里收束，再给出完整咨询小结："
-        "已覆盖主题、主要困扰与可能触发因素、风险与求助边界、接下来一到两个低负担行动。"
+        "不再继续追问新话题。请自然收束本轮对话，总结已聊到的核心困扰、可能的触发/维持因素，"
+        "并给出一到两个今天就能尝试的低负担小行动，说明之后随时可以回来继续。不要在正文里写免责声明或热线号码。"
     ),
 )
 
@@ -40,14 +46,15 @@ def decide_stop(
     user_message: str,
     risk: RiskAssessment,
     topic_state: ConversationTopicState,
+    evaluator: EvaluatorOutput | None = None,
 ) -> DialogueStopDecision:
     if risk.level == "high":
         return DialogueStopDecision(
             should_stop=False,
             reason="continue",
             report_required=False,
-            rationale="High-risk content overrides normal ending flow.",
-            prompt_instruction="继续执行安全支持，不进入普通结束报告。",
+            rationale="高风险内容覆盖普通结束流程，优先进入危机安全支持。",
+            prompt_instruction="优先保障安全，不进入普通结束总结。",
         )
 
     if topic_state.session_status == "ended":
@@ -55,21 +62,17 @@ def decide_stop(
             should_stop=True,
             reason="already_ended",
             report_required=False,
-            rationale="The conversation has already been closed and must not resume topic exploration in the same session.",
-            prompt_instruction="本轮对话已经结束。只做简短确认，不再追问，不再开启新话题，也不重复输出完整报告。",
+            rationale="当前会话已结束，保持收束状态不再开启新探索。",
+            prompt_instruction="本轮对话已结束，请简短回应并提示如需继续可新建会话。",
         )
 
-    if _user_requested_end(user_message):
+    if _user_requested_end(user_message) or (evaluator is not None and evaluator.user_intent == "request_end"):
         return DialogueStopDecision(
             should_stop=True,
             reason="user_requested_end",
             report_required=True,
-            rationale="User explicitly requested ending, summary, or report.",
-            prompt_instruction=(
-                "尊重用户结束对话的决定，不再开启新问题。输出完整但不冗长的本轮咨询报告，"
-                "包括：本轮聚焦主题、已看到的压力/情绪线索、用户可尝试的小行动、"
-                "何时需要联系现实支持或专业帮助。"
-            ),
+            rationale="用户明确希望收束对话或查看总结。",
+            prompt_instruction=END_FOCUS.prompt_instruction,
         )
 
     if _planned_topics_covered(topic_state):
@@ -77,20 +80,16 @@ def decide_stop(
             should_stop=True,
             reason="planned_topics_covered",
             report_required=True,
-            rationale="All planned consultation topics have been actively covered.",
-            prompt_instruction=(
-                "本轮预热后形成的计划话题已经全部覆盖。自然说明本轮可以先收束，"
-                "不要像突然下线。输出专业结束回复：先共情确认，再做主题回顾、"
-                "模式整理、低负担行动建议、风险/求助边界，并说明之后可以继续回来补充。"
-            ),
+            rationale="预热与计划阶段关注的核心话题已基本覆盖，进入自然收束。",
+            prompt_instruction=END_FOCUS.prompt_instruction,
         )
 
     return DialogueStopDecision(
         should_stop=False,
         reason="continue",
         report_required=False,
-        rationale="There are still planned topics to cover or the session is in warmup.",
-        prompt_instruction="继续推进当前 next_topic_focus，不要主动结束。",
+        rationale="会话仍在推进中。",
+        prompt_instruction="围绕当前焦点话题自然推进对话。",
     )
 
 
@@ -101,10 +100,9 @@ def apply_stop_decision(
     if stop_decision.should_stop:
         topic_state.session_status = "ended"
         topic_state.stop_reason = stop_decision.reason
-    else:
-        if topic_state.session_status != "ended":
-            topic_state.session_status = "active"
-            topic_state.stop_reason = None
+    elif topic_state.session_status != "ended":
+        topic_state.session_status = "active"
+        topic_state.stop_reason = None
     return topic_state
 
 

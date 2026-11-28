@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LogoutOutlined, MessageOutlined } from '@ant-design/icons-vue';
+import { LogoutOutlined } from '@ant-design/icons-vue';
 import { useRouter } from 'vue-router';
 import { useChatStore, useUserStore } from '@/stores';
 
@@ -9,9 +9,8 @@ const chatStore = useChatStore();
 
 const navItems = [
   { name: 'admin-dashboard', label: '仪表盘' },
-  { name: 'admin-users', label: '用户管理' },
   { name: 'admin-sessions', label: '会话监控' },
-  { name: 'admin-kb', label: '知识库管理' },
+  { name: 'admin-users', label: '用户列表' },
 ] as const;
 
 async function logout() {
@@ -38,17 +37,11 @@ async function logout() {
       </RouterLink>
     </nav>
     <nav class="top-nav" aria-label="后台操作">
-      <a-button @click="router.push({ name: 'chat' })">
-        <template #icon>
-          <MessageOutlined />
-        </template>
-        对话
-      </a-button>
       <a-button danger @click="logout">
         <template #icon>
           <LogoutOutlined />
         </template>
-        退出
+        退出登录
       </a-button>
     </nav>
   </header>

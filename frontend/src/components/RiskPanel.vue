@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HistoryOutlined, LogoutOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons-vue';
+import { HistoryOutlined, LogoutOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useChatStore, useUserStore } from '@/stores';
@@ -11,21 +11,17 @@ const router = useRouter();
 defineEmits<{
   'new-session': [];
   'continue-session': [];
+  'select-session': [id: number];
 }>();
 
 const stage = computed(() => {
-  if (!chatStore.topicState) return '-';
-  if (chatStore.topicState.stage === 'warmup') {
-    return `预热 ${chatStore.topicState.warmup_turns}/5`;
+  if (!chatStore.topic) return '-';
+  if (chatStore.topic.stage === 'warmup') {
+    return `预热 ${chatStore.topic.warmup_turns}/${chatStore.topic.max_warmup_turns}`;
   }
-  return '咨询';
+  return '深入梳理';
 });
-const nextTopic = computed(() => chatStore.nextTopic?.topic ?? '-');
-const sessionStatus = computed(() => {
-  if (!chatStore.topicState) return '-';
-  if (chatStore.topicState.session_status === 'ended') return '已结束';
-  return '进行中';
-});
+const currentTopic = computed(() => chatStore.topic?.current_topic ?? '-');
 const safetyNotice = computed(() => chatStore.safetyNotice?.visible ? chatStore.safetyNotice : null);
 const riskLabel = computed(() => {
   const level = chatStore.risk?.level;
@@ -33,10 +29,6 @@ const riskLabel = computed(() => {
   if (level === 'medium') return '中风险';
   if (level === 'low') return '低风险';
   return '未评估';
-});
-const sessions = computed(() => {
-  const id = chatStore.conversationId;
-  return id ? [`当前会话 #${id}`, '继续上次会话'] : ['新会话'];
 });
 
 async function logout() {
@@ -53,7 +45,7 @@ async function logout() {
         <span class="avatar" aria-hidden="true">{{ (userStore.username || '访').slice(0, 1) }}</span>
         <div>
           <h2 id="risk-panel-title">{{ userStore.username || '未登录' }}</h2>
-          <p>{{ userStore.isAdmin ? '管理员' : '普通用户' }}</p>
+          <p>{{ userStore.isAdmin ? '管理员' : '来访者' }}</p>
         </div>
       </div>
       <a-button v-if="userStore.isAuthed" type="text" danger aria-label="退出当前账号" @click="logout">
@@ -74,35 +66,38 @@ async function logout() {
         <template #icon>
           <HistoryOutlined />
         </template>
-        继续上次会话
-      </a-button>
-      <a-button block @click="router.push({ name: 'settings' })">
-        <template #icon>
-          <SettingOutlined />
-        </template>
-        个人设置
+        载入最近会话
       </a-button>
     </nav>
 
     <section class="side-section" aria-labelledby="session-list-title">
-      <h3 id="session-list-title">会话列表</h3>
-      <button v-for="session in sessions" :key="session" type="button" class="session-item">
-        <span>{{ session }}</span>
-        <small>{{ sessionStatus }}</small>
-      </button>
+      <h3 id="session-list-title">历史会话</h3>
+      <div v-if="chatStore.conversations.length" class="session-list-scroll">
+        <button
+          v-for="item in chatStore.conversations"
+          :key="item.id"
+          type="button"
+          class="session-item"
+          :class="{ 'is-active': item.id === chatStore.conversationId }"
+          @click="$emit('select-session', item.id)"
+        >
+          <span>#{{ item.id }} · {{ item.title }}</span>
+          <small>{{ item.turn_count }} 轮 · {{ item.session_status === 'ended' ? '已收束' : '进行中' }}</small>
+        </button>
+      </div>
+      <p v-else class="empty-copy">暂无历史会话</p>
     </section>
 
     <section class="side-section" aria-labelledby="risk-status-title">
       <div class="risk-status" :class="`is-${chatStore.risk?.level || 'none'}`">
-        <span id="risk-status-title">风险状态</span>
+        <span id="risk-status-title">安全状态</span>
         <span class="risk-label">{{ riskLabel }}</span>
-        <small>分数 {{ chatStore.risk?.score ?? '-' }}</small>
       </div>
       <dl class="compact-kv" aria-label="当前会话状态">
         <dt>阶段</dt>
         <dd>{{ stage }}</dd>
-        <dt>下一步</dt>
-        <dd>{{ nextTopic }}</dd>
+        <dt>当前焦点</dt>
+        <dd>{{ currentTopic }}</dd>
       </dl>
     </section>
 
@@ -118,6 +113,11 @@ async function logout() {
       <ul v-if="safetyNotice.actions.length">
         <li v-for="action in safetyNotice.actions" :key="action">{{ action }}</li>
       </ul>
+      <div v-if="safetyNotice.hotlines.length" class="hotline-links">
+        <a v-for="line in safetyNotice.hotlines" :key="line.tel" :href="`tel:${line.tel}`">
+          {{ line.label }}
+        </a>
+      </div>
     </section>
   </aside>
 </template>

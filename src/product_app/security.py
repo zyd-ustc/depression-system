@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from datetime import datetime, timezone
+import time
 
 
 def hash_password(password: str) -> str:
@@ -35,8 +35,10 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(candidate, digest)
 
 
-def new_token() -> str:
-    return secrets.token_urlsafe(32)
+def verify_admin_password(password: str, expected: str) -> bool:
+    if not password or not expected:
+        return False
+    return hmac.compare_digest(password.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _b64encode(data: bytes) -> str:
@@ -48,25 +50,21 @@ def _b64decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + padding)
 
 
-def stable_user_id(username: str) -> int:
-    digest = hashlib.sha256(username.encode("utf-8")).digest()
-    return int.from_bytes(digest[:8], "big") & ((1 << 63) - 1)
-
-
 def make_auth_token(
+    *,
+    user_id: int,
     username: str,
+    role: str,
     secret: str,
-    consent_version: str | None = None,
-    consent_at: str | None = None,
-    role: str = "user",
+    expire_hours: int = 168,
 ) -> str:
+    now = int(time.time())
     payload = {
-        "id": stable_user_id(username),
+        "uid": int(user_id),
         "username": username,
         "role": role,
-        "consent_version": consent_version or "",
-        "consent_at": consent_at or "",
-        "issued_at": datetime.now(timezone.utc).isoformat(),
+        "iat": now,
+        "exp": now + max(1, expire_hours) * 3600,
     }
     body = _b64encode(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
     signature = hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
@@ -89,6 +87,9 @@ def read_auth_token(token: str, secret: str) -> dict | None:
         payload = json.loads(_b64decode(body).decode("utf-8"))
     except Exception:
         return None
-    if not payload.get("username"):
+    if not payload.get("username") or "uid" not in payload:
+        return None
+    exp = payload.get("exp")
+    if not isinstance(exp, (int, float)) or exp <= time.time():
         return None
     return payload

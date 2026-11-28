@@ -5,13 +5,11 @@ import {
   LoginOutlined,
   LogoutOutlined,
   QuestionCircleOutlined,
-  SettingOutlined,
 } from '@ant-design/icons-vue';
 import { message as antMessage } from 'ant-design-vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { me } from '@/api/auth';
-import { fetchLatestConversation } from '@/api/monitor';
 import ChatSender from '@/components/ChatSender.vue';
 import ConsentGate from '@/components/ConsentGate.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
@@ -26,7 +24,7 @@ const messageListRef = ref<HTMLElement | null>(null);
 
 const canChat = computed(() => userStore.isAuthed && !userStore.consentRequired && !userStore.isAdmin);
 const turnCount = computed(() => chatStore.messages.filter(item => item.role === 'user').length);
-const sessionEnded = computed(() => chatStore.topicState?.session_status === 'ended');
+const sessionEnded = computed(() => chatStore.topic?.session_status === 'ended');
 const riskLabel = computed(() => {
   if (chatStore.risk?.level === 'high') return '高风险';
   if (chatStore.risk?.level === 'medium') return '中风险';
@@ -34,11 +32,16 @@ const riskLabel = computed(() => {
   return '未评估';
 });
 
+const streamTailLength = computed(() => {
+  const last = chatStore.messages[chatStore.messages.length - 1];
+  return last ? last.content.length : 0;
+});
+
 watch(
-  () => chatStore.messages.length,
+  [() => chatStore.messages.length, streamTailLength],
   async () => {
     await nextTick();
-    messageListRef.value?.scrollTo({ top: messageListRef.value.scrollHeight, behavior: 'smooth' });
+    messageListRef.value?.scrollTo({ top: messageListRef.value.scrollHeight, behavior: 'auto' });
   },
 );
 
@@ -47,6 +50,15 @@ watch(
   async isAdmin => {
     if (isAdmin) {
       await router.push({ name: 'admin-dashboard' });
+    }
+  },
+);
+
+watch(
+  canChat,
+  async ready => {
+    if (ready) {
+      await chatStore.loadConversations();
     }
   },
 );
@@ -61,11 +73,14 @@ onMounted(async () => {
     userStore.setAuth(payload);
     if (payload.role === 'admin') {
       await router.push({ name: 'admin-dashboard' });
+      return;
+    }
+    if (!payload.consent_required) {
+      await chatStore.loadConversations();
     }
   }
   catch {
     showLogin.value = true;
-    return;
   }
 });
 
@@ -75,17 +90,22 @@ async function handleContinueLast() {
     return;
   }
   try {
-    const monitor = await fetchLatestConversation();
-    if (!monitor.conversation_id) {
-      antMessage.info('暂无可继续的会话');
-      return;
-    }
-    chatStore.hydrateFromMonitor(monitor);
+    await chatStore.loadLatestConversation();
     antMessage.success('已载入最近会话');
   }
   catch (error) {
-    const text = error instanceof Error ? error.message : '载入失败';
-    antMessage.error(text);
+    const text = error instanceof Error ? error.message : '暂无可继续的会话';
+    antMessage.info(text === 'no_conversations' ? '暂无可继续的会话' : text);
+  }
+}
+
+async function handleSelectSession(id: number) {
+  if (!canChat.value) return;
+  try {
+    await chatStore.selectConversation(id);
+  }
+  catch (error) {
+    antMessage.error(error instanceof Error ? error.message : '加载会话失败');
   }
 }
 
@@ -108,12 +128,8 @@ async function handleSubmit(message: string) {
     }
     return;
   }
-  if (sessionEnded.value) {
-    antMessage.info('本轮对话已结束');
-    return;
-  }
   try {
-    await chatStore.send(message);
+    await chatStore.sendStream(message);
   }
   catch (error) {
     const text = error instanceof Error && error.message.trim()
@@ -147,12 +163,12 @@ function formatTime(value?: string) {
       </RouterLink>
 
       <div class="conversation-title">
-        <span class="current-session-label">当前会话</span>
-        <span>{{ turnCount }} 轮对话 · {{ sessionEnded ? '已结束' : '进行中' }}</span>
+        <span class="current-session-label">{{ chatStore.conversationTitle }}</span>
+        <span>{{ turnCount }} 轮对话 · {{ sessionEnded ? '已收束' : '进行中' }}</span>
       </div>
 
       <nav class="top-nav" aria-label="主导航">
-        <RouterLink :to="{ name: 'summary' }">
+        <RouterLink :to="{ name: 'summary', query: chatStore.conversationId ? { id: String(chatStore.conversationId) } : {} }">
           <FileTextOutlined />
           总结
         </RouterLink>
@@ -166,20 +182,12 @@ function formatTime(value?: string) {
           </template>
           后台
         </a-button>
-        <template v-else-if="userStore.isAuthed">
-          <a-button @click="router.push({ name: 'settings' })">
-            <template #icon>
-              <SettingOutlined />
-            </template>
-            设置
-          </a-button>
-          <a-button danger @click="handleLogout">
-            <template #icon>
-              <LogoutOutlined />
-            </template>
-            退出
-          </a-button>
-        </template>
+        <a-button v-else-if="userStore.isAuthed" danger @click="handleLogout">
+          <template #icon>
+            <LogoutOutlined />
+          </template>
+          退出
+        </a-button>
         <a-button v-else @click="router.push({ name: 'login' })">
           <template #icon>
             <LoginOutlined />
@@ -190,13 +198,17 @@ function formatTime(value?: string) {
     </header>
 
     <section class="chat-workspace" aria-label="心理对话工作区">
-      <RiskPanel @new-session="handleNewSession" @continue-session="handleContinueLast" />
+      <RiskPanel
+        @new-session="handleNewSession"
+        @continue-session="handleContinueLast"
+        @select-session="handleSelectSession"
+      />
 
       <section class="conversation" aria-labelledby="conversation-title" :aria-busy="chatStore.loading">
         <header class="conversation-head">
           <div>
-            <h1 id="conversation-title">心理对话</h1>
-            <p>系统回复仅用于支持性沟通，不替代专业诊疗。</p>
+            <h1 id="conversation-title">心理支持对话</h1>
+            <p>支持性沟通与结构化梳理，不替代线下专业诊疗。</p>
           </div>
           <div class="risk-chip" :class="`is-${chatStore.risk?.level || 'none'}`">
             {{ riskLabel }}
@@ -214,7 +226,7 @@ function formatTime(value?: string) {
           <div v-if="chatStore.messages.length === 0" class="empty-state">
             <span>Ready</span>
             <h2>从最近的一刻开始</h2>
-            <p>一句话就够。先说正在发生的部分。</p>
+            <p>不用一次说清全部，先从当下最压在心头的一件事聊起。</p>
           </div>
 
           <article
@@ -225,7 +237,7 @@ function formatTime(value?: string) {
             :aria-label="`${messageRoleLabel(item.role)}消息`"
           >
             <div class="message-bubble">
-              <p>{{ item.content }}</p>
+              <p>{{ item.content || (chatStore.loading && item.role === 'assistant' ? '正在思考回复…' : '') }}</p>
               <time>{{ formatTime(item.createdAt) }}</time>
             </div>
           </article>
@@ -238,18 +250,15 @@ function formatTime(value?: string) {
           >
             <span class="flow-risk-title">{{ chatStore.safetyNotice.title }}</span>
             <p>{{ chatStore.safetyNotice.message }}</p>
-            <a href="tel:110">紧急情况请联系当地紧急救助</a>
+            <div v-if="chatStore.safetyNotice.hotlines.length" class="hotline-links">
+              <a v-for="line in chatStore.safetyNotice.hotlines" :key="line.tel" :href="`tel:${line.tel}`">
+                {{ line.label }}
+              </a>
+            </div>
           </section>
-
-          <div v-if="chatStore.loading" class="typing-indicator" role="status" aria-live="polite">
-            <span />
-            <span />
-            <span />
-            系统正在回复
-          </div>
         </div>
 
-        <ChatSender :loading="chatStore.loading" :disabled="sessionEnded" @submit="handleSubmit" />
+        <ChatSender :loading="chatStore.loading" :ended="sessionEnded" @submit="handleSubmit" />
       </section>
     </section>
 
