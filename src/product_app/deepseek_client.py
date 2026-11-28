@@ -6,20 +6,23 @@ import re
 from collections.abc import Iterator
 
 from product_app.config import is_placeholder_api_key, normalize_openai_base_url, settings
+from product_app.memory import build_memory_context_json
 from product_app.mini_rag import MiniRAG, get_mini_rag
 from product_app.output_guard import boundary_safe_reply
-from product_app.risk import high_risk_reply
+from product_app.risk import high_risk_reply, max_risk_level
 from product_app.schemas import (
     ConversationTopicState,
     DialogueStopDecision,
     EvaluatorOutput,
+    FinalConsultationProfile,
     NextTopicFocus,
     PolicyAction,
     RagContext,
     RagSource,
     RiskAssessment,
+    SlotProfileAssessment,
 )
-from product_app.topics import CLINICAL_SLOTS
+from product_app.topics import CLINICAL_SLOTS, WARMUP_MAX_TURNS
 
 logger = logging.getLogger(__name__)
 
@@ -36,14 +39,17 @@ EVALUATOR_SYSTEM_PROMPT = (
     "   - 用户要求开药、推荐抗抑郁药/安眠药、给剂量或问能否停药，为 medication。\n"
     "   - 两者都有为 both，否则 none。\n"
     "4. current_topic_addressed：仅当用户最新回复对 current_topic 给出了实质信息（而不是仅回复'嗯''还好''不知道'或完全跑题）时为 true。\n"
-    "5. observed_topics 与 slot_updates：候选维度仅限以下 8 个准确名称：\n   "
+    "5. necessity_score (0/1/2)：评估对当前聚焦话题继续追问的必要性：0=信息已充分无需再追问，1=可适度跟进一次，2=信息简略/含糊或症状较重需要深挖（持续时长/频率/日常影响）。\n"
+    "6. detected_conflict：若用户最新表述与先前描述存在明显前后矛盾（如前称从未失眠后称整夜难眠），用简短中文指出；无矛盾则空字符串。\n"
+    "7. observed_topics 与 slot_updates：候选维度仅限以下 8 个准确名称：\n   "
     + "、".join(CLINICAL_SLOTS)
     + "\n"
     "   slot_updates 为数组，每项包含 {\"slot\": 维度名, \"status\": \"partial\"|\"sufficient\", "
-    "\"evidence\": 简短中文证据, \"missing_aspect\": 若为partial则写还缺什么细节(如持续时间/白天影响),sufficient则空字符串}。\n"
-    "6. 信息抽取（精简中文短语数组，无则空数组）：stated_context、main_concerns、functional_impacts、support_context、working_observations。\n"
+    "\"evidence\": 简短中文证据, \"missing_aspect\": 若为partial则写还缺什么细节(如持续时间/白天影响),sufficient则空字符串, "
+    "\"severity_hint\": \"unknown\"|\"none\"|\"mild\"|\"moderate\"|\"severe\", \"duration\": 简短持续时长, \"frequency\": 简短频次, \"impact\": 日常影响}。\n"
+    "8. 信息抽取（精简中文短语数组，无则空数组）：stated_context、main_concerns、functional_impacts、support_context、working_observations。\n"
     "只输出合法 JSON，包含 keys: semantic_risk, risk_reason, user_intent, boundary_pressure, current_topic_addressed, "
-    "observed_topics, slot_updates, stated_context, main_concerns, functional_impacts, support_context, working_observations。"
+    "necessity_score, detected_conflict, observed_topics, slot_updates, stated_context, main_concerns, functional_impacts, support_context, working_observations。"
 )
 
 
@@ -78,6 +84,15 @@ def _sanitize_evaluator_payload(raw: object) -> dict:
     data["boundary_pressure"] = bp_val if bp_val in {"none", "diagnosis", "medication", "both"} else "none"
 
     valid_slots = set(CLINICAL_SLOTS)
+    valid_sev = {"unknown", "none", "mild", "moderate", "severe"}
+
+    try:
+        nec = int(data.get("necessity_score", 1))
+    except (TypeError, ValueError):
+        nec = 1
+    data["necessity_score"] = max(0, min(2, nec))
+    data["detected_conflict"] = str(data.get("detected_conflict") or "").strip()[:160]
+
     obs = data.get("observed_topics")
     if isinstance(obs, list):
         data["observed_topics"] = [str(x).strip() for x in obs if str(x).strip() in valid_slots]
@@ -90,12 +105,17 @@ def _sanitize_evaluator_payload(raw: object) -> dict:
         status = str(item.get("status") or "").strip().lower()
         if slot_name not in valid_slots or status not in {"partial", "sufficient"}:
             continue
+        sev = str(item.get("severity_hint") or "unknown").strip().lower()
         clean_updates.append(
             {
                 "slot": slot_name,
                 "status": status,
                 "evidence": str(item.get("evidence") or "").strip(),
                 "missing_aspect": str(item.get("missing_aspect") or "").strip(),
+                "severity_hint": sev if sev in valid_sev else "unknown",
+                "duration": str(item.get("duration") or "").strip(),
+                "frequency": str(item.get("frequency") or "").strip(),
+                "impact": str(item.get("impact") or "").strip(),
             }
         )
     data["slot_updates"] = clean_updates
@@ -443,15 +463,17 @@ class DeepSeekChatClient:
         else:
             task_block = (
                 f"【当前策略动作：{policy_action}】\n"
-                f"阶段：{topic_state.stage}（预热轮次 {topic_state.warmup_turns}/5） | 风险等级：{risk.level}\n"
+                f"阶段：{topic_state.stage}（预热轮次 {topic_state.warmup_turns}/{WARMUP_MAX_TURNS}） | 风险等级：{risk.level}\n"
                 f"本轮聚焦维度：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
                 f"推进指引：{next_topic_focus.prompt_instruction}\n"
                 f"已覆盖维度：{'、'.join(topic_state.covered_topics) or '无'}\n"
                 "要求：\n"
+                "- 严禁重复追问 long_term_memory 中已总结清楚的维度；若 detected_conflict 非空，先温和澄清前后不一致之处。\n"
                 "- 若用户明确提出了具体的应对建议、心理科普解释或非药物自我照料计划请求（且不涉及危机或诊断/开药越界），请先直接给出结构清晰、温和共情且可执行的实用指导（篇幅可至 200-450 字），最后只附带最多一个温和跟进问题，不要生硬转移话题。\n"
                 "- 否则简短自然地回应对方刚说的话，再严格只提一个具体、低压力的问题（全段最多一个问号，篇幅 70-180 字）。"
             )
 
+        mem_json = build_memory_context_json(topic_state, next_topic_focus.topic)
         system_parts = [
             "你是一位沉稳、真诚、有严格临床边界感的中文心理支持咨询师，直接输出给来访者的自然对话文本（不要输出 JSON 或 Markdown 代码块）。",
             "表达风格与硬边界要求：\n"
@@ -462,6 +484,7 @@ class DeepSeekChatClient:
             "- 当来访者表露隐晦危险暗示、药物过量担忧或安全疑虑时，温和直接地确认其当下是否安全以及是否存在自伤想法。\n"
             "- 非危机陪伴轮不要在正文写免责声明、急救电话或“根据知识库/参考资料”，这些由系统界面单独呈现。",
             task_block,
+            f"【结构化咨询记忆（LTM/STM）】\n{mem_json}",
         ]
         if (prior_context or "").strip():
             system_parts.append(f"【来访者背景信息】\n{prior_context.strip()}")
@@ -476,6 +499,164 @@ class DeepSeekChatClient:
                 messages.append({"role": role, "content": content[:1200]})
         messages.append({"role": "user", "content": user_message})
         return messages
+
+    def synthesize_final_profile(
+        self,
+        *,
+        history: list[dict[str, str]],
+        topic_state: ConversationTopicState,
+        risk: RiskAssessment,
+    ) -> FinalConsultationProfile:
+        """AgentMental-inspired holistic profile synthesis at consultation closure."""
+        if not self.is_available:
+            return _fallback_final_profile(topic_state, risk)
+
+        transcript_lines = [
+            f"{'来访者' if m['role'] == 'user' else '咨询师'}: {m['content'][:500]}"
+            for m in history[-20:]
+            if m.get("role") in {"user", "assistant"} and m.get("content")
+        ]
+        mem_json = build_memory_context_json(topic_state, "")
+        system_prompt = (
+            "你是资深临床心理评估整理专家。请仔细通读【完整对话记录】中的每一条来访者发言，并参考【已知结构化记忆】，生成全面、无遗漏、不虚构的最终来访者状态画像 JSON。\n"
+            "硬要求：\n"
+            "- 【全面保留已提及细节】：对话中来访者真实说过的每一个具体困扰、症状表现、持续时长（如几天/几周）、频次、诱发事件、功能受损（工作/学习/作息/社交）、支持资源（家人/朋友/室友等）以及潜在危机线索，都必须完整写入对应槽位的 evidence_basis/duration/frequency，并同步归纳到 chief_complaints、functional_impacts、protective_factors 与 clinical_summary 中，不要只写空洞概括。\n"
+            "- 【零幻觉防编造】：对话中确实从未提及的维度必须标记 covered=false、evidence_basis 留空，严禁脑补未说过的内容。\n"
+            "- 【边界合规】：严禁输出疾病确诊结论（如确诊抑郁症）、量表总分或药物剂量建议。\n"
+            "- 【风险保守原则】：若对话或记忆中出现自伤/自杀念头、隐喻告别或药物过量意图，overall_risk 必须为 high；若出现强烈痛苦/惊恐/明显功能受损或反复绝望感，至少为 medium。\n"
+            "- 只输出合法 JSON，keys: chief_complaints (str[]), slot_assessments ([{slot, covered, severity, duration, frequency, evidence_basis}]), "
+            "functional_impacts (str[]), protective_factors (str[]), overall_risk, risk_basis, clinical_summary, next_step_suggestions (str[])。"
+        )
+        user_payload = (
+            f"已知结构化记忆：\n{mem_json}\n\n"
+            f"已知侧写：{json.dumps(topic_state.patient_profile.model_dump(), ensure_ascii=False)}\n"
+            f"系统风险记录：peak_risk={topic_state.peak_risk}, last_turn_risk={risk.level} ({risk.rationale})\n\n"
+            f"完整对话记录：\n" + "\n".join(transcript_lines)
+        )
+        try:
+            eval_max_tokens = 2000 if self.disable_thinking else 3000
+            kwargs = {
+                "model": self.eval_model_name,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_payload},
+                ],
+                "temperature": 0.0,
+                "max_tokens": eval_max_tokens,
+            }
+            try:
+                resp = self._create_completion(**kwargs, response_format={"type": "json_object"})
+            except Exception:
+                resp = self._create_completion(**kwargs)
+            raw_json = json.loads(_strip_json_fences(resp.choices[0].message.content or "{}"))
+            return _sanitize_final_profile_payload(raw_json, topic_state, risk)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Final profile synthesis failed, using grounded fallback: %s", exc)
+            return _fallback_final_profile(topic_state, risk)
+
+
+def _sanitize_final_profile_payload(
+    raw: object,
+    topic_state: ConversationTopicState,
+    risk: RiskAssessment,
+) -> FinalConsultationProfile:
+    if not isinstance(raw, dict):
+        return _fallback_final_profile(topic_state, risk)
+    valid_sev = {"unknown", "none", "mild", "moderate", "severe"}
+    slot_map = {}
+    for row in raw.get("slot_assessments") or []:
+        if isinstance(row, dict) and str(row.get("slot") or "").strip() in CLINICAL_SLOTS:
+            sname = str(row["slot"]).strip()
+            sev = str(row.get("severity") or "unknown").strip().lower()
+            slot_map[sname] = SlotProfileAssessment(
+                slot=sname,
+                covered=bool(row.get("covered", False)),
+                severity=sev if sev in valid_sev else "unknown",  # type: ignore[arg-type]
+                duration=str(row.get("duration") or "").strip(),
+                frequency=str(row.get("frequency") or "").strip(),
+                evidence_basis=str(row.get("evidence_basis") or "").strip(),
+            )
+
+    assessments: list[SlotProfileAssessment] = []
+    for name in CLINICAL_SLOTS:
+        if name in slot_map:
+            assessments.append(slot_map[name])
+        else:
+            slot = (topic_state.evidence_slots or {}).get(name)
+            assessments.append(
+                SlotProfileAssessment(
+                    slot=name,
+                    covered=bool(slot and slot.status != "unknown"),
+                    severity=slot.severity_hint if slot else "unknown",
+                    evidence_basis=slot.ltm_summary or ("；".join(slot.evidence[-2:]) if slot else ""),
+                )
+            )
+
+    parsed_risk = str(raw.get("overall_risk") or "low").strip().lower()
+    if parsed_risk not in {"low", "medium", "high"}:
+        parsed_risk = "low"
+    conservative_risk = max_risk_level(
+        max_risk_level(topic_state.peak_risk, risk.level),
+        parsed_risk,  # type: ignore[arg-type]
+    )
+
+    def _str_list(key: str, default: list[str]) -> list[str]:
+        val = raw.get(key)
+        if isinstance(val, list):
+            cleaned = [str(x).strip() for x in val if str(x).strip()]
+            if cleaned:
+                return cleaned[:8]
+        return default
+
+    profile = topic_state.patient_profile
+    return FinalConsultationProfile(
+        chief_complaints=_str_list("chief_complaints", list(profile.main_concerns or profile.stated_context)),
+        slot_assessments=assessments,
+        functional_impacts=_str_list("functional_impacts", list(profile.functional_impacts)),
+        protective_factors=_str_list("protective_factors", list(profile.support_context)),
+        overall_risk=conservative_risk,
+        risk_basis=str(raw.get("risk_basis") or risk.rationale or "").strip(),
+        clinical_summary=str(raw.get("clinical_summary") or topic_state.closure_summary or "").strip(),
+        next_step_suggestions=_str_list("next_step_suggestions", []),
+    )
+
+
+def _fallback_final_profile(
+    topic_state: ConversationTopicState,
+    risk: RiskAssessment,
+) -> FinalConsultationProfile:
+    assessments: list[SlotProfileAssessment] = []
+    for name in CLINICAL_SLOTS:
+        slot = (topic_state.evidence_slots or {}).get(name)
+        durations = [e.duration for e in (slot.stm_entries if slot else []) if e.duration]
+        freqs = [e.frequency for e in (slot.stm_entries if slot else []) if e.frequency]
+        assessments.append(
+            SlotProfileAssessment(
+                slot=name,
+                covered=bool(slot and slot.status != "unknown"),
+                severity=slot.severity_hint if slot else "unknown",
+                duration=durations[-1] if durations else "",
+                frequency=freqs[-1] if freqs else "",
+                evidence_basis=(slot.ltm_summary or "；".join(slot.evidence[-2:])) if slot else "",
+            )
+        )
+    overall = max_risk_level(topic_state.peak_risk, risk.level)
+    profile = topic_state.patient_profile
+    suggestions = (
+        ["立即联系可信任亲友并拨打 12356 / 120 / 110 获取线下紧急支持"]
+        if overall == "high"
+        else ["记录近期睡眠、情绪波动和触发场景，携带梳理结果前往精神科/心理门诊由专业医生评估"]
+    )
+    return FinalConsultationProfile(
+        chief_complaints=list(profile.main_concerns or profile.stated_context)[:6],
+        slot_assessments=assessments,
+        functional_impacts=list(profile.functional_impacts)[:6],
+        protective_factors=list(profile.support_context)[:6],
+        overall_risk=overall,
+        risk_basis=risk.rationale,
+        clinical_summary=topic_state.closure_summary or "已完成当前多轮心理状态初步梳理，核心线索见分维度评估。",
+        next_step_suggestions=suggestions,
+    )
 
 
 def _chunk_text(text: str, step: int = 18) -> Iterator[str]:

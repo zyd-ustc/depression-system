@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from product_app.memory import merge_severity, promote_slot_to_ltm, record_turn_stm
 from product_app.risk import extract_rule_topics, max_risk_level
 from product_app.schemas import (
     BoundaryPressure,
@@ -16,7 +17,7 @@ from product_app.schemas import (
     RiskAssessment,
 )
 
-WARMUP_MAX_TURNS = 5
+WARMUP_MAX_TURNS = 4
 
 WARMUP_SEQUENCE: list[NextTopicFocus] = [
     NextTopicFocus(
@@ -191,10 +192,16 @@ def update_evidence_slots(
                 continue
             if SLOT_STATUS_RANK[upd.status] > SLOT_STATUS_RANK[slot.status]:
                 slot.status = upd.status
+            slot.severity_hint = merge_severity(slot.severity_hint, upd.severity_hint)
+            if upd.slot == state.current_topic:
+                slot.necessity_score = max(0, min(2, int(evaluator.necessity_score)))
+            elif upd.status == "sufficient":
+                slot.necessity_score = 0
             if upd.evidence:
                 slot.evidence = _merge_unique(slot.evidence, [upd.evidence])[-4:]
             if upd.status == "sufficient":
                 slot.missing_aspects = []
+                promote_slot_to_ltm(slot)
             elif upd.missing_aspect:
                 slot.missing_aspects = _merge_unique(slot.missing_aspects, [upd.missing_aspect])[-3:]
 
@@ -206,10 +213,12 @@ def update_evidence_slots(
         # If evaluator explicitly confirmed current topic was substantially addressed
         if evaluator.current_topic_addressed and state.current_topic in state.evidence_slots:
             cur_slot = state.evidence_slots[state.current_topic]
+            cur_slot.necessity_score = max(0, min(2, int(evaluator.necessity_score)))
             if cur_slot.status == "unknown":
                 cur_slot.status = "partial"
-            if not cur_slot.missing_aspects:
+            if not cur_slot.missing_aspects or cur_slot.necessity_score == 0:
                 cur_slot.status = "sufficient"
+                promote_slot_to_ltm(cur_slot)
 
 
 def advance_topic_state(
@@ -232,7 +241,13 @@ def advance_topic_state(
         state.patient_profile = _merge_profile(state.patient_profile, evaluator)
 
     update_evidence_slots(state, user_message, evaluator)
+    turn_id = state.warmup_turns + len(state.covered_topics) + 1
+    record_turn_stm(state, turn_id=turn_id, user_message=user_message, evaluator=evaluator)
     _update_topic_coverage(state, evaluator)
+    for covered_name in state.covered_topics:
+        covered_slot = state.evidence_slots.get(covered_name)
+        if covered_slot and not covered_slot.ltm_summary:
+            promote_slot_to_ltm(covered_slot)
 
     if risk.level == "high":
         state.consecutive_crisis_turns += 1
@@ -271,7 +286,14 @@ def _pick_partial_slot_to_clarify(state: ConversationTopicState) -> EvidenceSlot
 
     for name in candidates:
         slot = state.evidence_slots[name]
-        if slot.status == "partial" and slot.missing_aspects and slot.turns_spent < 2:
+        if slot.status != "partial":
+            continue
+        adaptive_need = (
+            (slot.necessity_score >= 2 and slot.turns_spent < 2)
+            or (slot.necessity_score == 1 and slot.turns_spent < 1)
+            or (bool(slot.missing_aspects) and slot.turns_spent < 2)
+        )
+        if adaptive_need:
             return slot
     return None
 
@@ -355,7 +377,7 @@ def _set_current_focus(state: ConversationTopicState, topic: str) -> None:
 def _build_topic_plan(state: ConversationTopicState) -> list[str]:
     prioritized = _merge_unique([], state.observed_topics)
     merged = _merge_unique(prioritized, CORE_PLAN_TOPICS)
-    return [topic for topic in merged if topic in TOPIC_CATALOG][:5]
+    return [topic for topic in merged if topic in TOPIC_CATALOG][:4]
 
 
 def _next_uncovered_topic(state: ConversationTopicState) -> NextTopicFocus:

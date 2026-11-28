@@ -339,8 +339,18 @@ def _persist_turn(
     model_backend: str,
     output_guard: OutputGuardResult,
 ) -> None:
-    if prepared.stop_decision.should_stop and prepared.stop_decision.report_required:
+    if (prepared.stop_decision.should_stop and prepared.stop_decision.report_required) or prepared.policy_action == "closure_report":
         prepared.topic_state.closure_summary = assistant_reply
+        if prepared.topic_state.final_profile is None:
+            full_history = list(prepared.history) + [
+                {"role": "user", "content": prepared.user_message},
+                {"role": "assistant", "content": assistant_reply},
+            ]
+            prepared.topic_state.final_profile = model_client.synthesize_final_profile(
+                history=full_history,
+                topic_state=prepared.topic_state,
+                risk=prepared.risk,
+            )
 
     technical_state = DialogueTechnicalState(
         model_backend=model_backend,  # type: ignore[arg-type]
@@ -533,6 +543,7 @@ def _build_conversation_detail(conv_row: dict) -> ConversationDetailResponse:
         topic=_user_topic_view(state),
         safety_notice=technical.safety_notice,
         summary_text=state.closure_summary,
+        final_profile=state.final_profile,
     )
 
 

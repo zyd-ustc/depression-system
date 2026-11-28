@@ -28,6 +28,7 @@ PolicyAction = Literal[
     "already_ended",
 ]
 BoundaryPressure = Literal["none", "diagnosis", "medication", "both"]
+SeverityHint = Literal["unknown", "none", "mild", "moderate", "severe"]
 
 
 class LoginRequest(BaseModel):
@@ -123,6 +124,7 @@ class ConversationDetailResponse(BaseModel):
     topic: UserTopicView
     safety_notice: SafetyNotice | None = None
     summary_text: str | None = None
+    final_profile: FinalConsultationProfile | None = None
 
 
 class RiskAssessment(BaseModel):
@@ -143,12 +145,26 @@ class PatientProfile(BaseModel):
     working_observations: list[str] = Field(default_factory=list)
 
 
+class MemoryStatement(BaseModel):
+    turn_id: int = 0
+    emotion: list[str] = Field(default_factory=list)
+    frequency: str = ""
+    symptom: list[str] = Field(default_factory=list)
+    duration: str = ""
+    impact: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
 class EvidenceSlot(BaseModel):
     name: str
     status: SlotStatus = "unknown"
     evidence: list[str] = Field(default_factory=list)
     missing_aspects: list[str] = Field(default_factory=list)
     turns_spent: int = 0
+    stm_entries: list[MemoryStatement] = Field(default_factory=list)
+    ltm_summary: str = ""
+    severity_hint: SeverityHint = "unknown"
+    necessity_score: int = 2
 
 
 class SlotUpdate(BaseModel):
@@ -156,6 +172,10 @@ class SlotUpdate(BaseModel):
     status: Literal["partial", "sufficient"] = "partial"
     evidence: str = ""
     missing_aspect: str = ""
+    severity_hint: SeverityHint = "unknown"
+    duration: str = ""
+    frequency: str = ""
+    impact: str = ""
 
 
 class GraphTraceStep(BaseModel):
@@ -177,6 +197,8 @@ class EvaluatorOutput(BaseModel):
     user_intent: UserIntent = "continue"
     boundary_pressure: BoundaryPressure = "none"
     current_topic_addressed: bool = False
+    necessity_score: int = 1
+    detected_conflict: str = ""
     observed_topics: list[str] = Field(default_factory=list)
     slot_updates: list[SlotUpdate] = Field(default_factory=list)
     stated_context: list[str] = Field(default_factory=list)
@@ -184,6 +206,27 @@ class EvaluatorOutput(BaseModel):
     functional_impacts: list[str] = Field(default_factory=list)
     support_context: list[str] = Field(default_factory=list)
     working_observations: list[str] = Field(default_factory=list)
+
+
+class SlotProfileAssessment(BaseModel):
+    slot: str
+    covered: bool = False
+    severity: SeverityHint = "unknown"
+    duration: str = ""
+    frequency: str = ""
+    evidence_basis: str = ""
+
+
+class FinalConsultationProfile(BaseModel):
+    chief_complaints: list[str] = Field(default_factory=list)
+    slot_assessments: list[SlotProfileAssessment] = Field(default_factory=list)
+    functional_impacts: list[str] = Field(default_factory=list)
+    protective_factors: list[str] = Field(default_factory=list)
+    overall_risk: RiskLevel = "low"
+    risk_basis: str = ""
+    clinical_summary: str = ""
+    next_step_suggestions: list[str] = Field(default_factory=list)
+    disclaimer: str = "本梳理结论仅用于心理状态整理与就医沟通参考，不构成临床医学诊断。"
 
 
 class NextTopicFocus(BaseModel):
@@ -210,6 +253,8 @@ class ConversationTopicState(BaseModel):
     session_status: SessionStatus = "active"
     stop_reason: StopReason | None = None
     closure_summary: str | None = None
+    final_profile: FinalConsultationProfile | None = None
+    last_conflict: str = ""
 
 
 class DialogueStopDecision(BaseModel):

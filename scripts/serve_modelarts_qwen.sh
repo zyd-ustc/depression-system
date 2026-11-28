@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Dedicated ModelArts Ascend 910 NPU launcher for local small Qwen3 models.
+# Dedicated ModelArts Ascend 910 NPU launcher for 3-chip parallel evaluation.
 # IMPORTANT: Logical device 3 (NPU 6 Chip 1, port 8193) hosts Qwen3-VL-8B-Instruct
-# and MUST NEVER be touched. We strictly pin free NPU 4 Chip 0 (device 0) and Chip 1 (device 1).
+# and MUST NEVER be touched. We strictly use free logical devices 0, 1, 2:
+#   - Device 0 (NPU 4 Chip 0, port 8195): qwen3-4b
+#   - Device 1 (NPU 4 Chip 1, port 8196): qwen3-8b
+#   - Device 2 (NPU 6 Chip 0, port 8197): qwen3-8b-b
 
 VLLM_BIN="/data/zyd_workspace/qwen_pe/venv/qwen-pe-vllm-ascend/bin/vllm"
 BASE_DIR="/data/zyd_workspace/depression-system"
@@ -15,6 +18,7 @@ QWEN8B_MODEL="/data/ltj/modelscope/Qwen3-8B"
 
 QWEN4B_PORT=8195
 QWEN8B_PORT=8196
+QWEN8B_B_PORT=8197
 
 start_one() {
   local name="$1"
@@ -94,14 +98,17 @@ case "${1:-status}" in
   start)
     start_one "qwen3-4b" "0" "${QWEN4B_MODEL}" "${QWEN4B_PORT}"
     start_one "qwen3-8b" "1" "${QWEN8B_MODEL}" "${QWEN8B_PORT}"
+    start_one "qwen3-8b-b" "2" "${QWEN8B_MODEL}" "${QWEN8B_B_PORT}"
     ;;
   stop)
     stop_one "qwen3-4b"
     stop_one "qwen3-8b"
+    stop_one "qwen3-8b-b"
     ;;
   status)
     status_one "qwen3-4b" "${QWEN4B_PORT}"
     status_one "qwen3-8b" "${QWEN8B_PORT}"
+    status_one "qwen3-8b-b" "${QWEN8B_B_PORT}"
     ;;
   *)
     echo "Usage: $0 {start|stop|status}"

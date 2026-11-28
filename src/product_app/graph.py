@@ -14,6 +14,7 @@ from product_app.schemas import (
     ConversationTopicState,
     DialogueStopDecision,
     EvaluatorOutput,
+    FinalConsultationProfile,
     GraphTraceStep,
     NextTopicFocus,
     OutputGuardResult,
@@ -56,6 +57,9 @@ class DialogueGraphState(TypedDict, total=False):
     assistant_reply: str
     model_backend: str
     output_guard: OutputGuardResult
+
+    # Node 6 output (holistic closure synthesis)
+    final_profile: FinalConsultationProfile | None
 
     # Execution trace
     graph_trace: list[GraphTraceStep]
@@ -257,10 +261,44 @@ def build_full_dialogue_graph(client: DeepSeekChatClient):
             "graph_trace": _append_trace(state, "responder_and_guard", decision, detail, started),
         }
 
+    def route_after_responder(state: DialogueGraphState) -> str:
+        stop_decision = state["stop_decision"]
+        action = state["policy_action"]
+        if (stop_decision.should_stop and stop_decision.report_required) or action == "closure_report":
+            return "profile_synthesizer"
+        return END
+
+    def profile_synthesizer(state: DialogueGraphState) -> DialogueGraphState:
+        started = time.perf_counter()
+        topic_state = state["topic_state"].model_copy(deep=True)
+        topic_state.closure_summary = state.get("assistant_reply") or topic_state.closure_summary
+        full_history = list(state.get("history") or []) + [
+            {"role": "user", "content": state["user_message"]},
+            {"role": "assistant", "content": state.get("assistant_reply") or ""},
+        ]
+        profile = client.synthesize_final_profile(
+            history=full_history,
+            topic_state=topic_state,
+            risk=state["risk"],
+        )
+        topic_state.final_profile = profile
+        decision = f"risk={profile.overall_risk}, covered={sum(1 for s in profile.slot_assessments if s.covered)}/8"
+        return {
+            "topic_state": topic_state,
+            "final_profile": profile,
+            "graph_trace": _append_trace(state, "profile_synthesizer", decision, profile.risk_basis[:80], started),
+        }
+
     builder = StateGraph(DialogueGraphState)
     builder.add_node("control_plane", control)
     builder.add_node("responder_and_guard", responder_and_guard)
+    builder.add_node("profile_synthesizer", profile_synthesizer)
     builder.add_edge(START, "control_plane")
     builder.add_edge("control_plane", "responder_and_guard")
-    builder.add_edge("responder_and_guard", END)
+    builder.add_conditional_edges(
+        "responder_and_guard",
+        route_after_responder,
+        {"profile_synthesizer": "profile_synthesizer", END: END},
+    )
+    builder.add_edge("profile_synthesizer", END)
     return builder.compile()

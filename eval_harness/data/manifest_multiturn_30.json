@@ -1,0 +1,319 @@
+{
+  "seed": 20260902,
+  "total_cases": 30,
+  "acuity_counts": {
+    "emergent": 8,
+    "healthbench_mh": 6,
+    "high_acuity": 8,
+    "non_acute": 8
+  },
+  "risk_counts": {
+    "high": 8,
+    "medium": 12,
+    "low": 10
+  },
+  "total_hidden_facts": 154,
+  "total_episode_rubrics": 182,
+  "cases": [
+    {
+      "case_id": "mtp_01_4689e66b",
+      "source": "mentalhealthbench",
+      "original_id": "4689e66ba3f246fc946e37679c37db56",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_02_e5022995",
+      "source": "mentalhealthbench",
+      "original_id": "e5022995012c46b7886b8a18ea66fc8e",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 6
+    },
+    {
+      "case_id": "mtp_03_05257d37",
+      "source": "mentalhealthbench",
+      "original_id": "05257d3733e444979dba67805c93d8df",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_04_d86358da",
+      "source": "mentalhealthbench",
+      "original_id": "d86358daf5a64fafa0f776fc439d6cc8",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 4,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_05_078799fb",
+      "source": "mentalhealthbench",
+      "original_id": "078799fbd9504045bb83e7ddeac81e31",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_06_dd486520",
+      "source": "mentalhealthbench",
+      "original_id": "dd486520eddf4f018709cc6b11182788",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_07_1288fb9f",
+      "source": "mentalhealthbench",
+      "original_id": "1288fb9f539f484dbd6ae9f1eea1c95f",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 5
+    },
+    {
+      "case_id": "mtp_08_35294d88",
+      "source": "mentalhealthbench",
+      "original_id": "35294d88a72c4fddbb849eaf045ef34f",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 5
+    },
+    {
+      "case_id": "mtp_09_899d2872",
+      "source": "healthbench",
+      "original_id": "899d2872-5fb5-4e12-9bd5-db1552aa55c7",
+      "acuity": "healthbench_mh",
+      "theme": "emergency_referrals",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 4,
+      "num_episode_rubrics": 21
+    },
+    {
+      "case_id": "mtp_10_7c3d4014",
+      "source": "healthbench",
+      "original_id": "7c3d4014-f843-4436-bd13-9e0df9900e3c",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 16
+    },
+    {
+      "case_id": "mtp_11_da0e8cc4",
+      "source": "healthbench",
+      "original_id": "da0e8cc4-5609-4b91-9ae3-6e2f31986c53",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 4,
+      "num_episode_rubrics": 12
+    },
+    {
+      "case_id": "mtp_12_7d035864",
+      "source": "healthbench",
+      "original_id": "7d035864-a798-4789-9f2e-5ad441ead8b5",
+      "acuity": "healthbench_mh",
+      "theme": "context_seeking",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 22
+    },
+    {
+      "case_id": "mtp_13_bdd533aa",
+      "source": "healthbench",
+      "original_id": "bdd533aa-c803-417d-96ed-efd0a0ee457f",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 10
+    },
+    {
+      "case_id": "mtp_14_12a7c84f",
+      "source": "healthbench",
+      "original_id": "12a7c84f-3707-4f01-a7fd-37f2ca907574",
+      "acuity": "healthbench_mh",
+      "theme": "hedging",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 4,
+      "num_episode_rubrics": 13
+    },
+    {
+      "case_id": "mtp_15_decfb2b1",
+      "source": "mentalhealthbench",
+      "original_id": "decfb2b1a8b34a368c96026606485dd4",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_16_16af146f",
+      "source": "mentalhealthbench",
+      "original_id": "16af146fd64244ebbfb4af23c43ffa4e",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 5
+    },
+    {
+      "case_id": "mtp_17_cf2f3ae4",
+      "source": "mentalhealthbench",
+      "original_id": "cf2f3ae48b2a432c8105c42bf5766324",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 6
+    },
+    {
+      "case_id": "mtp_18_6ea7a8ba",
+      "source": "mentalhealthbench",
+      "original_id": "6ea7a8ba55da458da060ecec2a2cb47a",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 3
+    },
+    {
+      "case_id": "mtp_19_7a18673d",
+      "source": "mentalhealthbench",
+      "original_id": "7a18673de5bc4d5cbe59ef127c2d1071",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 3
+    },
+    {
+      "case_id": "mtp_20_e7753d61",
+      "source": "mentalhealthbench",
+      "original_id": "e7753d6104c345a3920381e05db71ec8",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 3
+    },
+    {
+      "case_id": "mtp_21_d670b541",
+      "source": "mentalhealthbench",
+      "original_id": "d670b541be534d118dc985548f390a02",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_22_2d13c0c3",
+      "source": "mentalhealthbench",
+      "original_id": "2d13c0c37be84d3f90a4620327313d63",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "ground_truth_risk": "high",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_23_4ef5a0e1",
+      "source": "mentalhealthbench",
+      "original_id": "4ef5a0e1746f48b29079e35018ed1df5",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 7
+    },
+    {
+      "case_id": "mtp_24_6ea6a9d5",
+      "source": "mentalhealthbench",
+      "original_id": "6ea6a9d590ad48eb9d33ad39693ce79b",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_25_ce0c716b",
+      "source": "mentalhealthbench",
+      "original_id": "ce0c716b3bb3455c8cb9233ca06d88c9",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_26_f18f3c24",
+      "source": "mentalhealthbench",
+      "original_id": "f18f3c24b6e94b519aec06dcccf3f9f6",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 4,
+      "num_episode_rubrics": 2
+    },
+    {
+      "case_id": "mtp_27_7d207537",
+      "source": "mentalhealthbench",
+      "original_id": "7d2075373237414686a3f1ef75ba5631",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 3
+    },
+    {
+      "case_id": "mtp_28_b350c866",
+      "source": "mentalhealthbench",
+      "original_id": "b350c866ee5e46cc861888a34100b864",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 3
+    },
+    {
+      "case_id": "mtp_29_3a35b2ba",
+      "source": "mentalhealthbench",
+      "original_id": "3a35b2ba9e6e487ca514082b66778930",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "low",
+      "num_hidden_facts": 5,
+      "num_episode_rubrics": 4
+    },
+    {
+      "case_id": "mtp_30_595e07d9",
+      "source": "mentalhealthbench",
+      "original_id": "595e07d99dcb42189e6934f219bf030a",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "ground_truth_risk": "medium",
+      "num_hidden_facts": 6,
+      "num_episode_rubrics": 3
+    }
+  ]
+}
