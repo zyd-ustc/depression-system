@@ -148,7 +148,7 @@ async def _baseline_extract_profile(
         '  "next_step_suggestions": ["..."]\n'
         "}"
     )
-    prof_max_tokens = 1200 if disable_thinking else 2400
+    prof_max_tokens = 1200 if disable_thinking else 3600
     cfg = GenerateConfig(
         temperature=0.0,
         max_tokens=prof_max_tokens,

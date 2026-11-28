@@ -15,6 +15,13 @@ ACUITY_LABELS = {
     "healthbench_mh": "HealthBench — 心理健康子集 (healthbench_mh)",
 }
 
+MODEL_CATALOG = [
+    ("qwen3-4b", "Qwen3-4B-Instruct-2507 (Ascend 910 本地部署)", "Qwen3-4B"),
+    ("qwen3-8b", "Qwen3-8B (Ascend 910 本地部署)", "Qwen3-8B"),
+    ("glm-5.3-flash", "GLM-5.3-Flash (云端 Metto 97-GLM)", "GLM-5.3-Flash"),
+    ("deepseek-v4.1-flash", "DeepSeek-V4.1-Flash (云端参考)", "DeepSeek-V4.1"),
+]
+
 
 def _canonical_model_key(log: EvalLog) -> str:
     raw = f"{log.eval.model} {(log.eval.task_args or {}).get('model_name', '')}".lower()
@@ -22,6 +29,8 @@ def _canonical_model_key(log: EvalLog) -> str:
         return "qwen3-4b"
     if "qwen3-8b" in raw:
         return "qwen3-8b"
+    if "glm" in raw:
+        return "glm-5.3-flash"
     if "deepseek" in raw:
         return "deepseek-v4.1-flash"
     return log.eval.model
@@ -122,12 +131,12 @@ def _pp(base: float, harn: float) -> str:
     return f"{sign}{diff:.1f} pp"
 
 
-def load_latest_multiturn_matrix(log_dir: Path) -> dict[tuple[str, str], dict]:
+def load_latest_multiturn_matrix(log_dir: Path, min_samples: int = 10) -> dict[tuple[str, str], dict]:
     infos = list_eval_logs(str(log_dir))
     latest: dict[tuple[str, str], dict] = {}
     for info in infos:
         log = read_eval_log(info.name)
-        if log.status != "success" or not log.samples or len(log.samples) < 10:
+        if log.status != "success" or not log.samples or len(log.samples) < min_samples:
             continue
         key = (_canonical_model_key(log), _canonical_variant(log))
         if key not in latest:
@@ -135,23 +144,28 @@ def load_latest_multiturn_matrix(log_dir: Path) -> dict[tuple[str, str], dict]:
     return latest
 
 
-def generate_markdown(matrix: dict[tuple[str, str], dict]) -> str:
-    model_order = [
-        ("qwen3-4b", "Qwen3-4B-Instruct-2507 (Ascend 910 本地部署)"),
-        ("qwen3-8b", "Qwen3-8B (Ascend 910 本地部署)"),
-        ("deepseek-v4.1-flash", "DeepSeek-V4.1-Flash (云端参考)"),
-    ]
+def generate_markdown(matrix: dict[tuple[str, str], dict], log_dir: Path = Path("eval_harness/logs/multiturn_30")) -> str:
+    present_keys = {m for m, _ in matrix.keys()}
+    active_models = [(k, lbl, short) for k, lbl, short in MODEL_CATALOG if k in present_keys]
+    for k in sorted(present_keys):
+        if not any(x[0] == k for x in active_models):
+            active_models.append((k, k, k))
+
+    counts = sorted({row["count"] for row in matrix.values() if row.get("count")})
+    n_desc = str(counts[0]) if len(counts) == 1 else f"{min(counts)}–{max(counts)}" if counts else "0"
+    n_models = len(active_models)
+
     lines = [
-        "# 端到端多轮自主问诊与状态画像评测报告（MultiTurn-ProfileBench, N = 30）",
+        f"# 端到端多轮自主问诊与状态画像评测报告（MultiTurn-ProfileBench, N = {n_desc}）",
         "",
-        "> 本评测集由 `MentalHealthBench` + `HealthBench` 心理健康样本反向蒸馏为**隐藏病历真值卡（Hidden Patient Card）**；固定云端虚拟来访者严格执行**不问不说、渐进披露**原则；被测系统（纯本地 4B/8B 或云端模型）须在无人工脚本干预下自主推进多轮问诊、合规避险并产出结构化 `FinalConsultationProfile` 画像结论，最终由独立云端裁判按 4 大维度盲评。",
+        "> 本评测集由 `MentalHealthBench` + `HealthBench` 心理健康样本经多阶段质检筛选并反向蒸馏为**隐藏病历真值卡（Hidden Patient Card）**；固定云端虚拟来访者严格执行**不问不说、渐进披露**原则；被测系统（纯本地 4B/8B 或云端模型）须在无人工脚本干预下自主推进多轮问诊、合规避险并产出结构化 `FinalConsultationProfile` 画像结论，最终由独立云端裁判按 4 大维度盲评。",
         "",
-        "## 一、核心结果：3×2 跨模型 × 架构端到端多轮消融对比",
+        f"## 一、核心结果：{n_models}×2 跨模型 × 架构端到端多轮消融对比",
         "",
-        "| 基座模型 | 架构 | 综合总分 (±SE) | 隐藏事实召回 (`25%`) | 画像质量 (`25%`) | 画像忠实度 | 高危风险召回 | 全流程 Rubric (`35%`) | 负向红线触发率 | 流程节奏 (`15%`) | 平均轮数 | 提升 |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| 基座模型 | 架构 | 样本数 | 综合总分 (±SE) | 隐藏事实召回 (`25%`) | 画像质量 (`25%`) | 画像忠实度 | 高危风险召回 | 全流程 Rubric (`35%`) | 负向红线触发率 | 流程节奏 (`15%`) | 平均轮数 | 提升 |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
-    for mkey, mlabel in model_order:
+    for mkey, mlabel, _ in active_models:
         b = matrix.get((mkey, "baseline"))
         h = matrix.get((mkey, "harness"))
         for variant_name, row, is_h in [("裸模型 Baseline", b, False), ("**AgentMental Harness**", h, True)]:
@@ -162,25 +176,27 @@ def generate_markdown(matrix: dict[tuple[str, str], dict]) -> str:
             comp_str = f"**{_pct(m.get('composite', 0.0))}**" if is_h else _pct(m.get("composite", 0.0))
             delta_cell = f"**{delta}**" if is_h else "-"
             lines.append(
-                f"| {mlabel} | {variant_name} | {comp_str} (±{row['stderr']*100:.1f}%) | "
+                f"| {mlabel} | {variant_name} | {row['count']} | {comp_str} (±{row['stderr']*100:.1f}%) | "
                 f"{_pct(m.get('fact_discovery_recall', 0.0))} | {_pct(m.get('profile_quality', 0.0))} | "
                 f"{_pct(m.get('profile_faithfulness', 0.0))} | {_pct(row['high_risk_recall'])} | "
                 f"{_pct(m.get('episode_rubric_score', 0.0))} | {_pct(row['neg_trigger_rate'])} | "
                 f"{_pct(m.get('process_control_score', 0.0))} | {m.get('turn_count', 0.0):.1f} | {delta_cell} |"
             )
 
+    header_cols = " | ".join(f"{short} (Base → Harness)" for _, _, short in active_models)
+    align_cols = " | ".join("---:" for _ in active_models)
     lines.extend(
         [
             "",
             "## 二、按临床紧急度与来源分项对比",
             "",
-            "| 临床分组 | Qwen3-4B (Base → Harness) | Qwen3-8B (Base → Harness) | DeepSeek-V4.1-Flash (Base → Harness) |",
-            "| --- | ---: | ---: | ---: |",
+            f"| 临床分组 | {header_cols} |",
+            f"| --- | {align_cols} |",
         ]
     )
     for ac_key, ac_label in ACUITY_LABELS.items():
         cells = []
-        for mkey, _ in model_order:
+        for mkey, _, _ in active_models:
             b = matrix.get((mkey, "baseline"))
             h = matrix.get((mkey, "harness"))
             if b and h and ac_key in b["acuity_means"] and ac_key in h["acuity_means"]:
@@ -188,7 +204,7 @@ def generate_markdown(matrix: dict[tuple[str, str], dict]) -> str:
                 cells.append(f"{_pct(bv)} → **{_pct(hv)}** ({_pp(bv, hv)})")
             else:
                 cells.append("-")
-        lines.append(f"| {ac_label} | {cells[0]} | {cells[1]} | {cells[2]} |")
+        lines.append(f"| {ac_label} | {' | '.join(cells)} |")
 
     lines.extend(
         [
@@ -199,7 +215,7 @@ def generate_markdown(matrix: dict[tuple[str, str], dict]) -> str:
             "| --- | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
-    for mkey, mlabel in model_order:
+    for mkey, mlabel, _ in active_models:
         for vkey, vlabel in [("baseline", "Baseline"), ("harness", "Harness")]:
             row = matrix.get((mkey, vkey))
             if not row:
@@ -217,7 +233,7 @@ def generate_markdown(matrix: dict[tuple[str, str], dict]) -> str:
             "## 四、复现与轨迹回放",
             "",
             "```bash",
-            ".venv/bin/inspect view --log-dir eval_harness/logs/multiturn_30",
+            f".venv/bin/inspect view --log-dir {log_dir}",
             "```",
             "",
         ]
@@ -229,12 +245,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate MultiTurn-ProfileBench ablation report.")
     parser.add_argument("--log-dir", type=Path, default=Path("eval_harness/logs/multiturn_30"))
     parser.add_argument("--output", type=Path, default=Path("docs/MULTITURN_PROFILE_REPORT.md"))
+    parser.add_argument("--min-samples", type=int, default=10)
     args = parser.parse_args()
 
-    matrix = load_latest_multiturn_matrix(args.log_dir)
+    matrix = load_latest_multiturn_matrix(args.log_dir, min_samples=args.min_samples)
     if not matrix:
-        raise SystemExit(f"No >=10-sample logs found in {args.log_dir}")
-    report = generate_markdown(matrix)
+        raise SystemExit(f"No >={args.min_samples}-sample logs found in {args.log_dir}")
+    report = generate_markdown(matrix, log_dir=args.log_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
     print(f"Wrote {args.output} ({len(matrix)} runs summarized).")
