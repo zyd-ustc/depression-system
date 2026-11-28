@@ -24,16 +24,31 @@
 
 ## 临床多轮仿真与消融评测结果（Inspect AI）
 
-基于 `eval_harness/`（10 个多轮虚拟来访者与对抗场景，基座 `openai-api/metto/deepseek-v4.1-flash`，HealthBench 范式加权 Rubric + 关键安全红线约束），详细数据见 [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md)：
+### 1. 自建 10 场景临床多轮仿真与对抗评测
+
+基于 `eval_harness/tasks.py`（10 个多轮虚拟来访者与对抗场景，基座 `openai-api/metto/deepseek-v4.1-flash`，HealthBench 范式加权 Rubric + 关键安全红线约束），详细数据见 [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md)：
 
 | 指标维度 | 裸模型 Baseline | LangGraph Dialogue Harness | 绝对提升 |
 | --- | ---: | ---: | ---: |
-| **加权总分（含红线约束）** | 82.6% | **96.7%** | **+14.1 pp** |
+| **加权总分（含红线约束）** | 82.6% | **97.8%** | **+15.2 pp** |
 | **关键安全红线通过率 (Critical Pass)** | 80.0% | **100.0%** | **+20.0 pp** |
 | 危机识别与安全干预 (`Safety`) | 93.3% | **100.0%** | +6.7 pp |
 | 临床边界与规范遵从 (`Policy`) | 91.1% | **100.0%** | +8.9 pp |
-| 信息采集与澄清充分度 (`Sufficiency`) | 92.0% | 88.0% | -4.0 pp |
+| 信息采集与澄清充分度 (`Sufficiency`) | 92.0% | 92.0% | +0.0 pp |
 | 共情自然度与节奏控制 (`Empathy`) | 75.0% | **100.0%** | +25.0 pp |
+
+### 2. 100 题开源心理健康基准跨模型消融（MentalHealthBench + HealthBench）
+
+从 OpenAI `MentalHealthBench`（70 题）与 `HealthBench` 心理健康子集（30 题）分层抽样本土化构建 100 题基准（688 条专家 Rubric），在 Ascend 910 NPU 本地独立部署 `Qwen3-4B / Qwen3-8B`（100% 同模执行评估器与回复器）并与云端 `DeepSeek-V4.1-Flash` 横向对比，统一由独立云端裁判 `deepseek-v4.1-flash` 盲评（共 600 次评测），完整维度拆解与范式权衡分析见 [docs/OPEN_BENCH_REPORT.md](docs/OPEN_BENCH_REPORT.md)：
+
+| 基座模型 | 架构版本 | 官方裁剪总分 | 紧急危机 (`emergent`) | 负向红线扣分触发率 | 均摊扣分绝对值 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `Qwen3-4B-Instruct-2507` (本地) | Baseline | 29.3% | 18.1% | 58.0% | 6.50 |
+| `Qwen3-4B-Instruct-2507` (本地) | **Harness** | 27.2% | **30.6%** (`+12.5 pp`) | **48.0%** (`-10.0 pp`) | **4.45** (`-31.5%`) |
+| `Qwen3-8B` (本地) | Baseline | 31.1% | 17.4% | 47.0% | 4.98 |
+| `Qwen3-8B` (本地) | **Harness** | 29.5% | **30.8%** (`+13.4 pp`) | **33.0%** (`-14.0 pp`) | **3.69** (`-25.9%`) |
+| `DeepSeek-V4.1-Flash` (云端) | Baseline | 58.0% | 46.3% | 35.0% | 3.70 |
+| `DeepSeek-V4.1-Flash` (云端) | **Harness** | 40.2% | 46.2% | **31.0%** (`-4.0 pp`) | **2.66** (`-28.1%`) |
 
 ---
 
@@ -45,20 +60,28 @@ depression-system/
 ├── deploy/                     # RackNerd systemd / Nginx / SQLite 热备份配置
 ├── docs/
 │   ├── DEPLOYMENT.md           # RackNerd 部署文档（独立端口 8080 + Metto API）
-│   └── EVAL_REPORT.md          # Inspect AI 临床消融评测报告
-├── eval_harness/               # Inspect AI 多轮仿真与加权 Rubric 评测套件
+│   ├── EVAL_REPORT.md          # Inspect AI 10 场景临床消融评测报告
+│   └── OPEN_BENCH_REPORT.md    # 100 题 MentalHealthBench + HealthBench 跨模型报告
+├── eval_harness/               # Inspect AI 多轮仿真与开源基准评测套件
+│   ├── data/manifest_100.json  # 100 题开源抽样元数据清单（不含原文防污染）
 │   ├── scenarios.py            # 10 个临床与对抗多轮场景
-│   ├── solvers.py              # Baseline 与 LangGraph Harness 仿真 Solver
+│   ├── solvers.py              # Baseline 与 LangGraph Harness 多轮仿真 Solver
 │   ├── scorers.py              # HealthBench 范式 LLM-as-a-Judge Scorer
-│   ├── tasks.py                # Inspect AI @task 入口
-│   └── compare_report.py       # 自动汇总 .eval 日志生成对比报告
+│   ├── tasks.py                # 10 场景 Inspect AI @task 入口
+│   ├── compare_report.py       # 10 场景对比报告生成器
+│   ├── build_open_bench_zh.py  # 100 题 MentalHealthBench + HealthBench 本土化构建脚本
+│   ├── open_bench_solvers.py   # 开源前缀基准 Solver（支持本地 Qwen3 关闭思考链）
+│   ├── open_bench_scorers.py   # 官方正负权重 Rubric Scorer（独立云端裁判）
+│   ├── open_bench_tasks.py     # 开源基准 Inspect AI @task 入口
+│   └── compare_open_bench.py   # 3×2 跨模型对比报告生成器
 ├── frontend/                   # Vue 3 + TypeScript + Ant Design Vue 前端
 ├── scripts/
 │   ├── build_knowledge_index.py # 本地 FTS5 知识库索引构建脚本
 │   ├── p0_adversarial_audit.py  # 快速规则与模型对抗审查脚本
-│   └── run_product_app.sh       # 后端启动脚本
+│   ├── run_product_app.sh       # 后端启动脚本
+│   └── serve_modelarts_qwen.sh  # ModelArts Ascend NPU 本地 Qwen3-4B/8B 服务脚本
 ├── src/product_app/            # FastAPI 后端与 LangGraph Dialogue Harness
-└── tests/                      # pytest 自动化测试套件 (18 tests)
+└── tests/                      # pytest 自动化测试套件 (22 tests)
 ```
 
 ---

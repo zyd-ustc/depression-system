@@ -30,6 +30,7 @@ class DialogueGraphState(TypedDict, total=False):
     user_message: str
     history: list[dict[str, str]]
     previous_state: ConversationTopicState
+    prior_context: str
 
     # Node 1 outputs
     layer1_risk: RiskAssessment
@@ -240,6 +241,7 @@ def build_full_dialogue_graph(client: DeepSeekChatClient):
             stop_decision=state["stop_decision"],
             rag_prompt=state.get("rag_prompt") or "",
             policy_action=state["policy_action"],
+            prior_context=state.get("prior_context") or "",
         )
         final_reply, guard_result = check_output_policy(
             raw_reply,

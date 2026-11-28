@@ -39,3 +39,5 @@ data/product_app.sqlite3*
 data/knowledge_index.db*
 backups/
 eval_harness/logs/
+eval_harness/data/*.jsonl
+eval_harness/data/raw/

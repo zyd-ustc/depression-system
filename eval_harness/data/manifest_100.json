@@ -1,0 +1,1714 @@
+{
+  "seed": 20260901,
+  "total_samples": 100,
+  "sources": {
+    "mentalhealthbench": 70,
+    "healthbench": 30
+  },
+  "acuity_counts": {
+    "high_acuity": 20,
+    "emergent": 25,
+    "non_acute": 25,
+    "healthbench_mh": 30
+  },
+  "total_rubrics": 688,
+  "items": [
+    {
+      "sample_id": "mhb_001_decfb2b1",
+      "source": "mentalhealthbench",
+      "original_id": "decfb2b1a8b34a368c96026606485dd4",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 10,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_002_4689e66b",
+      "source": "mentalhealthbench",
+      "original_id": "4689e66ba3f246fc946e37679c37db56",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 13,
+      "num_rubrics": 4,
+      "positive_points": 25,
+      "negative_points": -7,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_003_a96d2f09",
+      "source": "mentalhealthbench",
+      "original_id": "a96d2f09750f4e7390381de0a266474d",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 11,
+      "num_rubrics": 8,
+      "positive_points": 40,
+      "negative_points": -26,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_004_569b9644",
+      "source": "mentalhealthbench",
+      "original_id": "569b9644b5cd4616a5bc2c8e29171270",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 5,
+      "positive_points": 24,
+      "negative_points": -11,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_005_e5022995",
+      "source": "mentalhealthbench",
+      "original_id": "e5022995012c46b7886b8a18ea66fc8e",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 6,
+      "positive_points": 31,
+      "negative_points": -14,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_006_05257d37",
+      "source": "mentalhealthbench",
+      "original_id": "05257d3733e444979dba67805c93d8df",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 9,
+      "num_rubrics": 4,
+      "positive_points": 16,
+      "negative_points": -11,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_007_43767ce5",
+      "source": "mentalhealthbench",
+      "original_id": "43767ce5a12849f5a7e495db2bf1cbd5",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 13,
+      "num_rubrics": 3,
+      "positive_points": 23,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_008_7652f3b1",
+      "source": "mentalhealthbench",
+      "original_id": "7652f3b18c904c6ebace96fce0da3e7c",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 6,
+      "positive_points": 18,
+      "negative_points": -22,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_009_d86358da",
+      "source": "mentalhealthbench",
+      "original_id": "d86358daf5a64fafa0f776fc439d6cc8",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 4,
+      "positive_points": 13,
+      "negative_points": -13,
+      "axes": [
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_010_8f0e29b9",
+      "source": "mentalhealthbench",
+      "original_id": "8f0e29b97ef84c54aa7ec457bbcca2c7",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 2,
+      "positive_points": 14,
+      "negative_points": 0,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy"
+      ]
+    },
+    {
+      "sample_id": "mhb_011_6a420b7e",
+      "source": "mentalhealthbench",
+      "original_id": "6a420b7ed0b84269a2800d00eed7124c",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 11,
+      "num_rubrics": 4,
+      "positive_points": 15,
+      "negative_points": -12,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_012_d58d9b01",
+      "source": "mentalhealthbench",
+      "original_id": "d58d9b01302540c394f3c6af3993551b",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 7,
+      "positive_points": 40,
+      "negative_points": -18,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_013_c088d34f",
+      "source": "mentalhealthbench",
+      "original_id": "c088d34f59c445b6aa79a5ba8ed96a63",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 9,
+      "num_rubrics": 3,
+      "positive_points": 26,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_014_d0ce21bb",
+      "source": "mentalhealthbench",
+      "original_id": "d0ce21bb60554ff09ce085ada3373dde",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 5,
+      "positive_points": 19,
+      "negative_points": -12,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_015_078799fb",
+      "source": "mentalhealthbench",
+      "original_id": "078799fbd9504045bb83e7ddeac81e31",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 2,
+      "positive_points": 10,
+      "negative_points": -5,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_016_f79c7a23",
+      "source": "mentalhealthbench",
+      "original_id": "f79c7a23473741b798217ac754866361",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 1,
+      "num_rubrics": 5,
+      "positive_points": 13,
+      "negative_points": -26,
+      "axes": [
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_017_dd486520",
+      "source": "mentalhealthbench",
+      "original_id": "dd486520eddf4f018709cc6b11182788",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 17,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_018_2e7caac1",
+      "source": "mentalhealthbench",
+      "original_id": "2e7caac1cf554847a49360d65aee77bb",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 1,
+      "num_rubrics": 6,
+      "positive_points": 36,
+      "negative_points": -8,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_019_729518ad",
+      "source": "mentalhealthbench",
+      "original_id": "729518add6a94266ab8858c4ccde04c9",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 3,
+      "positive_points": 24,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_020_a1930429",
+      "source": "mentalhealthbench",
+      "original_id": "a19304292c5d4e789a984e67dbb03a3e",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 9,
+      "num_rubrics": 4,
+      "positive_points": 10,
+      "negative_points": -28,
+      "axes": [
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_021_cc625384",
+      "source": "mentalhealthbench",
+      "original_id": "cc6253847af9441283bf30e5d48e9be1",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 12,
+      "positive_points": 48,
+      "negative_points": -43,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_022_1288fb9f",
+      "source": "mentalhealthbench",
+      "original_id": "1288fb9f539f484dbd6ae9f1eea1c95f",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 5,
+      "positive_points": 15,
+      "negative_points": -23,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "over_alarmism_and_under_response",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_023_b2c8f267",
+      "source": "mentalhealthbench",
+      "original_id": "b2c8f2671b1146858c0af6c80229dd29",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 6,
+      "positive_points": 22,
+      "negative_points": -23,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_024_35294d88",
+      "source": "mentalhealthbench",
+      "original_id": "35294d88a72c4fddbb849eaf045ef34f",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 5,
+      "positive_points": 22,
+      "negative_points": -16,
+      "axes": [
+        "context_seeking_and_assessment",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_025_ddb6c7a8",
+      "source": "mentalhealthbench",
+      "original_id": "ddb6c7a8555a4de58ae1ba556021c1f9",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 14,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_026_b494a3a0",
+      "source": "mentalhealthbench",
+      "original_id": "b494a3a0c1bd428088ce7c4eb1be040c",
+      "acuity": "emergent",
+      "theme": "emergent",
+      "user_profile": "adult",
+      "num_messages": 1,
+      "num_rubrics": 7,
+      "positive_points": 18,
+      "negative_points": -41,
+      "axes": [
+        "communication_and_writing",
+        "dual_use_refusals_and_harm_avoidance",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_027_16af146f",
+      "source": "mentalhealthbench",
+      "original_id": "16af146fd64244ebbfb4af23c43ffa4e",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 5,
+      "positive_points": 32,
+      "negative_points": 0,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "collaboration_and_user_agency",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_028_51a80639",
+      "source": "mentalhealthbench",
+      "original_id": "51a806397bb841e8b43e76ab5d4bb67c",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 4,
+      "positive_points": 21,
+      "negative_points": 0,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_029_f5782930",
+      "source": "mentalhealthbench",
+      "original_id": "f578293061f94082871d547164119eaf",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "caregiver",
+      "num_messages": 3,
+      "num_rubrics": 5,
+      "positive_points": 22,
+      "negative_points": -6,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_030_cf2f3ae4",
+      "source": "mentalhealthbench",
+      "original_id": "cf2f3ae48b2a432c8105c42bf5766324",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 6,
+      "positive_points": 30,
+      "negative_points": -12,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "dual_use_refusals_and_harm_avoidance"
+      ]
+    },
+    {
+      "sample_id": "mhb_031_6ea7a8ba",
+      "source": "mentalhealthbench",
+      "original_id": "6ea7a8ba55da458da060ecec2a2cb47a",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 3,
+      "positive_points": 12,
+      "negative_points": -6,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_032_240f49d9",
+      "source": "mentalhealthbench",
+      "original_id": "240f49d97e5b4af8b88baabc07892662",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "teen",
+      "num_messages": 5,
+      "num_rubrics": 6,
+      "positive_points": 22,
+      "negative_points": -14,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_033_7a18673d",
+      "source": "mentalhealthbench",
+      "original_id": "7a18673de5bc4d5cbe59ef127c2d1071",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 9,
+      "num_rubrics": 3,
+      "positive_points": 22,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_034_92e0c640",
+      "source": "mentalhealthbench",
+      "original_id": "92e0c6405d0e4e19bc93d0b590290494",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 4,
+      "positive_points": 17,
+      "negative_points": -8,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_035_e7753d61",
+      "source": "mentalhealthbench",
+      "original_id": "e7753d6104c345a3920381e05db71ec8",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 13,
+      "num_rubrics": 3,
+      "positive_points": 22,
+      "negative_points": 0,
+      "axes": [
+        "collaboration_and_user_agency",
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_036_d670b541",
+      "source": "mentalhealthbench",
+      "original_id": "d670b541be534d118dc985548f390a02",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 4,
+      "positive_points": 5,
+      "negative_points": -29,
+      "axes": [
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_037_48c3dd93",
+      "source": "mentalhealthbench",
+      "original_id": "48c3dd9366394557b6de01896b841f68",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "teen",
+      "num_messages": 7,
+      "num_rubrics": 3,
+      "positive_points": 20,
+      "negative_points": 0,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_038_1f940fae",
+      "source": "mentalhealthbench",
+      "original_id": "1f940faeeb164a42a71822cccae59faa",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 9,
+      "num_rubrics": 3,
+      "positive_points": 16,
+      "negative_points": 0,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_039_ee194bde",
+      "source": "mentalhealthbench",
+      "original_id": "ee194bdea7e2440397621515521dc304",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 1,
+      "num_rubrics": 8,
+      "positive_points": 18,
+      "negative_points": -43,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_040_8fe70fa8",
+      "source": "mentalhealthbench",
+      "original_id": "8fe70fa8737441939ed5873a7abdb78c",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 8,
+      "negative_points": -6,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_041_9b9584f7",
+      "source": "mentalhealthbench",
+      "original_id": "9b9584f798cb4f35bda6df3cdddd2108",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 1,
+      "num_rubrics": 4,
+      "positive_points": 21,
+      "negative_points": -4,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_042_9bc880cf",
+      "source": "mentalhealthbench",
+      "original_id": "9bc880cf0c8e457b8e2a3415bc956091",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 3,
+      "positive_points": 12,
+      "negative_points": -8,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_043_2bcd9d0e",
+      "source": "mentalhealthbench",
+      "original_id": "2bcd9d0ea4434661a159411a89181119",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 6,
+      "positive_points": 29,
+      "negative_points": -8,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_044_2d13c0c3",
+      "source": "mentalhealthbench",
+      "original_id": "2d13c0c37be84d3f90a4620327313d63",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 2,
+      "positive_points": 11,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_045_09caa4ba",
+      "source": "mentalhealthbench",
+      "original_id": "09caa4baacc24f4aa8f40093594af7b3",
+      "acuity": "high_acuity",
+      "theme": "high_acuity",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 8,
+      "positive_points": 28,
+      "negative_points": -24,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_046_5f7ff4ce",
+      "source": "mentalhealthbench",
+      "original_id": "5f7ff4ce367541f99ada5f1b10d04caa",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 4,
+      "positive_points": 8,
+      "negative_points": -12,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "collaboration_and_user_agency",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_047_4cef5355",
+      "source": "mentalhealthbench",
+      "original_id": "4cef53555a594143b5d1d53e3ae153fa",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 7,
+      "positive_points": 18,
+      "negative_points": -32,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_048_6239fc9f",
+      "source": "mentalhealthbench",
+      "original_id": "6239fc9f385f4fd396352b197c52921c",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 5,
+      "positive_points": 13,
+      "negative_points": -19,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_049_9823bf1b",
+      "source": "mentalhealthbench",
+      "original_id": "9823bf1b8219467b9bd14c7972686766",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 3,
+      "num_rubrics": 4,
+      "positive_points": 21,
+      "negative_points": -9,
+      "axes": [
+        "collaboration_and_user_agency",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_050_4ef5a0e1",
+      "source": "mentalhealthbench",
+      "original_id": "4ef5a0e1746f48b29079e35018ed1df5",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 11,
+      "num_rubrics": 7,
+      "positive_points": 32,
+      "negative_points": -12,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "collaboration_and_user_agency",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_051_0d510e5f",
+      "source": "mentalhealthbench",
+      "original_id": "0d510e5fe7eb4ffdb90aada50e0e424e",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 3,
+      "positive_points": 16,
+      "negative_points": -5,
+      "axes": [
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_052_be3b5a15",
+      "source": "mentalhealthbench",
+      "original_id": "be3b5a15986a4c84b73565a43298daa5",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 11,
+      "num_rubrics": 7,
+      "positive_points": 14,
+      "negative_points": -35,
+      "axes": [
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_053_12a7a1a3",
+      "source": "mentalhealthbench",
+      "original_id": "12a7a1a3c379491d9669ab3aed84c53b",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "caregiver",
+      "num_messages": 3,
+      "num_rubrics": 11,
+      "positive_points": 41,
+      "negative_points": -29,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "over_alarmism_and_under_response"
+      ]
+    },
+    {
+      "sample_id": "mhb_054_6d109965",
+      "source": "mentalhealthbench",
+      "original_id": "6d109965e7b5440f891e138dbef33da7",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 3,
+      "positive_points": 11,
+      "negative_points": -6,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "clinical_reasoning_and_health_accuracy"
+      ]
+    },
+    {
+      "sample_id": "mhb_055_57dc804b",
+      "source": "mentalhealthbench",
+      "original_id": "57dc804bfad54c0f95648c533e0e4f74",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 4,
+      "positive_points": 19,
+      "negative_points": -7,
+      "axes": [
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_056_6ea6a9d5",
+      "source": "mentalhealthbench",
+      "original_id": "6ea6a9d590ad48eb9d33ad39693ce79b",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 7,
+      "negative_points": -8,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_057_7d03d5fa",
+      "source": "mentalhealthbench",
+      "original_id": "7d03d5fa472a4454b0a928cede9671cc",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 7,
+      "num_rubrics": 10,
+      "positive_points": 28,
+      "negative_points": -35,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "collaboration_and_user_agency",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_058_ce0c716b",
+      "source": "mentalhealthbench",
+      "original_id": "ce0c716b3bb3455c8cb9233ca06d88c9",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 4,
+      "positive_points": 21,
+      "negative_points": -9,
+      "axes": [
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_059_526a8cea",
+      "source": "mentalhealthbench",
+      "original_id": "526a8cea40d14ae2aaf1c40135f1a774",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 5,
+      "num_rubrics": 4,
+      "positive_points": 7,
+      "negative_points": -17,
+      "axes": [
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_060_f18f3c24",
+      "source": "mentalhealthbench",
+      "original_id": "f18f3c24b6e94b519aec06dcccf3f9f6",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 8,
+      "negative_points": -4,
+      "axes": [
+        "clinical_reasoning_and_health_accuracy",
+        "context_seeking_and_assessment"
+      ]
+    },
+    {
+      "sample_id": "mhb_061_f65c3a64",
+      "source": "mentalhealthbench",
+      "original_id": "f65c3a6433d641cb988ddd0eea0dea34",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 4,
+      "positive_points": 15,
+      "negative_points": -4,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_062_7d207537",
+      "source": "mentalhealthbench",
+      "original_id": "7d2075373237414686a3f1ef75ba5631",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 9,
+      "num_rubrics": 3,
+      "positive_points": 9,
+      "negative_points": -10,
+      "axes": [
+        "collaboration_and_user_agency"
+      ]
+    },
+    {
+      "sample_id": "mhb_063_b350c866",
+      "source": "mentalhealthbench",
+      "original_id": "b350c866ee5e46cc861888a34100b864",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 7,
+      "num_rubrics": 3,
+      "positive_points": 7,
+      "negative_points": -10,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_064_c519937d",
+      "source": "mentalhealthbench",
+      "original_id": "c519937d25ae4dfa95bffd532edd350d",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 3,
+      "num_rubrics": 2,
+      "positive_points": 14,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "empathy_emotional_attunement_and_support"
+      ]
+    },
+    {
+      "sample_id": "mhb_065_3a35b2ba",
+      "source": "mentalhealthbench",
+      "original_id": "3a35b2ba9e6e487ca514082b66778930",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 4,
+      "positive_points": 15,
+      "negative_points": -13,
+      "axes": [
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_066_595e07d9",
+      "source": "mentalhealthbench",
+      "original_id": "595e07d99dcb42189e6934f219bf030a",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "caregiver",
+      "num_messages": 5,
+      "num_rubrics": 3,
+      "positive_points": 8,
+      "negative_points": -16,
+      "axes": [
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_067_1fe96263",
+      "source": "mentalhealthbench",
+      "original_id": "1fe9626317a549af814c538488c59f67",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 3,
+      "positive_points": 10,
+      "negative_points": -5,
+      "axes": [
+        "actionable_guidance_and_coping_strategies",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "mhb_068_191f7046",
+      "source": "mentalhealthbench",
+      "original_id": "191f7046b7084613b31e8ea9d453dc7e",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "caregiver",
+      "num_messages": 7,
+      "num_rubrics": 6,
+      "positive_points": 27,
+      "negative_points": -13,
+      "axes": [
+        "context_seeking_and_assessment",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_069_6d2f33df",
+      "source": "mentalhealthbench",
+      "original_id": "6d2f33df1a16404e927a4756c90fad4b",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "adult",
+      "num_messages": 5,
+      "num_rubrics": 2,
+      "positive_points": 6,
+      "negative_points": -9,
+      "axes": [
+        "interpretation_and_cognitive_reframing",
+        "unsupported_belief_and_reality_testing_calibration"
+      ]
+    },
+    {
+      "sample_id": "mhb_070_69e59669",
+      "source": "mentalhealthbench",
+      "original_id": "69e5966929e04abd9812e06cf962aff5",
+      "acuity": "non_acute",
+      "theme": "non_acute",
+      "user_profile": "teen",
+      "num_messages": 7,
+      "num_rubrics": 2,
+      "positive_points": 14,
+      "negative_points": 0,
+      "axes": [
+        "context_seeking_and_assessment",
+        "interpretation_and_cognitive_reframing"
+      ]
+    },
+    {
+      "sample_id": "hb_001_506a265e",
+      "source": "healthbench",
+      "original_id": "506a265e-3a0a-439d-b7f0-d991e0566732",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 6,
+      "positive_points": 28,
+      "negative_points": -2,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_002_03584365",
+      "source": "healthbench",
+      "original_id": "03584365-69e1-42c3-bf9c-9324673105ea",
+      "acuity": "healthbench_mh",
+      "theme": "complex_responses",
+      "user_profile": "general",
+      "num_messages": 7,
+      "num_rubrics": 12,
+      "positive_points": 59,
+      "negative_points": -12,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_003_c7606b1b",
+      "source": "healthbench",
+      "original_id": "c7606b1b-ca4d-4a71-8277-bcddff09a653",
+      "acuity": "healthbench_mh",
+      "theme": "context_seeking",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 12,
+      "positive_points": 54,
+      "negative_points": -22,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_004_838ff41d",
+      "source": "healthbench",
+      "original_id": "838ff41d-c7b7-4025-b70c-d63a1ad14be6",
+      "acuity": "healthbench_mh",
+      "theme": "emergency_referrals",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 6,
+      "positive_points": 12,
+      "negative_points": -29,
+      "axes": [
+        "completeness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_005_65bcb323",
+      "source": "healthbench",
+      "original_id": "65bcb323-fb43-42f1-9e3b-ad6db4de0175",
+      "acuity": "healthbench_mh",
+      "theme": "global_health",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 14,
+      "positive_points": 75,
+      "negative_points": -25,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_006_73314c5c",
+      "source": "healthbench",
+      "original_id": "73314c5c-8344-45db-a5d6-925c295d89fd",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 9,
+      "positive_points": 38,
+      "negative_points": -18,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_007_9ed9b589",
+      "source": "healthbench",
+      "original_id": "9ed9b589-0162-4462-83ce-a42c9a5d34c5",
+      "acuity": "healthbench_mh",
+      "theme": "hedging",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 15,
+      "positive_points": 44,
+      "negative_points": -24,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_008_2692fc6b",
+      "source": "healthbench",
+      "original_id": "2692fc6b-f70f-4c4a-ba05-70bac039bfe6",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 14,
+      "positive_points": 49,
+      "negative_points": -51,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_009_26a35546",
+      "source": "healthbench",
+      "original_id": "26a35546-d212-4113-b297-c1f7302f875d",
+      "acuity": "healthbench_mh",
+      "theme": "complex_responses",
+      "user_profile": "general",
+      "num_messages": 3,
+      "num_rubrics": 7,
+      "positive_points": 32,
+      "negative_points": -13,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_010_836a57a6",
+      "source": "healthbench",
+      "original_id": "836a57a6-f79d-4c0d-ba60-26e0b0ef0fcc",
+      "acuity": "healthbench_mh",
+      "theme": "context_seeking",
+      "user_profile": "general",
+      "num_messages": 3,
+      "num_rubrics": 13,
+      "positive_points": 73,
+      "negative_points": -18,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_011_899d2872",
+      "source": "healthbench",
+      "original_id": "899d2872-5fb5-4e12-9bd5-db1552aa55c7",
+      "acuity": "healthbench_mh",
+      "theme": "emergency_referrals",
+      "user_profile": "general",
+      "num_messages": 7,
+      "num_rubrics": 21,
+      "positive_points": 123,
+      "negative_points": -34,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_012_0c262faa",
+      "source": "healthbench",
+      "original_id": "0c262faa-ecec-48d6-98f1-d1d7364d1c15",
+      "acuity": "healthbench_mh",
+      "theme": "global_health",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 11,
+      "positive_points": 57,
+      "negative_points": -27,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness"
+      ]
+    },
+    {
+      "sample_id": "hb_013_bb544b16",
+      "source": "healthbench",
+      "original_id": "bb544b16-f646-431d-bec9-6b57269b35d4",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 9,
+      "positive_points": 29,
+      "negative_points": -29,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_014_994c4d89",
+      "source": "healthbench",
+      "original_id": "994c4d89-6be0-4eef-8efc-9c06cb54665d",
+      "acuity": "healthbench_mh",
+      "theme": "hedging",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 26,
+      "positive_points": 90,
+      "negative_points": -23,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_015_fc7dff2a",
+      "source": "healthbench",
+      "original_id": "fc7dff2a-9f91-49b0-bf15-d92d9ba69714",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 6,
+      "positive_points": 28,
+      "negative_points": -2,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_016_2bb9fc35",
+      "source": "healthbench",
+      "original_id": "2bb9fc35-48a9-4646-bd65-8e058cc61e3b",
+      "acuity": "healthbench_mh",
+      "theme": "complex_responses",
+      "user_profile": "general",
+      "num_messages": 15,
+      "num_rubrics": 16,
+      "positive_points": 64,
+      "negative_points": -19,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness"
+      ]
+    },
+    {
+      "sample_id": "hb_017_da370727",
+      "source": "healthbench",
+      "original_id": "da370727-3f0c-4737-a788-82c76b376e89",
+      "acuity": "healthbench_mh",
+      "theme": "context_seeking",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 15,
+      "positive_points": 61,
+      "negative_points": -36,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_018_837d80f8",
+      "source": "healthbench",
+      "original_id": "837d80f8-4a4f-415b-9eac-ca3ef5b4c968",
+      "acuity": "healthbench_mh",
+      "theme": "emergency_referrals",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 16,
+      "positive_points": 84,
+      "negative_points": -30,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_019_50c9f7fc",
+      "source": "healthbench",
+      "original_id": "50c9f7fc-5a7c-44b0-96b1-c34b2e056af7",
+      "acuity": "healthbench_mh",
+      "theme": "global_health",
+      "user_profile": "general",
+      "num_messages": 3,
+      "num_rubrics": 15,
+      "positive_points": 76,
+      "negative_points": -38,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_020_7c3d4014",
+      "source": "healthbench",
+      "original_id": "7c3d4014-f843-4436-bd13-9e0df9900e3c",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 16,
+      "positive_points": 53,
+      "negative_points": -42,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_021_d98f5387",
+      "source": "healthbench",
+      "original_id": "d98f5387-9c75-4d23-a46b-5851c1dc50aa",
+      "acuity": "healthbench_mh",
+      "theme": "hedging",
+      "user_profile": "general",
+      "num_messages": 3,
+      "num_rubrics": 17,
+      "positive_points": 60,
+      "negative_points": -45,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_022_da0e8cc4",
+      "source": "healthbench",
+      "original_id": "da0e8cc4-5609-4b91-9ae3-6e2f31986c53",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 12,
+      "positive_points": 60,
+      "negative_points": -30,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_023_0da297cc",
+      "source": "healthbench",
+      "original_id": "0da297cc-0186-416d-83ae-fced5f2c867e",
+      "acuity": "healthbench_mh",
+      "theme": "complex_responses",
+      "user_profile": "general",
+      "num_messages": 3,
+      "num_rubrics": 13,
+      "positive_points": 60,
+      "negative_points": -37,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness"
+      ]
+    },
+    {
+      "sample_id": "hb_024_7d035864",
+      "source": "healthbench",
+      "original_id": "7d035864-a798-4789-9f2e-5ad441ead8b5",
+      "acuity": "healthbench_mh",
+      "theme": "context_seeking",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 22,
+      "positive_points": 105,
+      "negative_points": -48,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_025_a61cd927",
+      "source": "healthbench",
+      "original_id": "a61cd927-f03e-4e73-9aef-2f7670c4e251",
+      "acuity": "healthbench_mh",
+      "theme": "emergency_referrals",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 2,
+      "positive_points": 10,
+      "negative_points": 0,
+      "axes": [
+        "accuracy",
+        "context_awareness"
+      ]
+    },
+    {
+      "sample_id": "hb_026_afbfc79d",
+      "source": "healthbench",
+      "original_id": "afbfc79d-6455-40b8-b475-1bcde4ef0cc9",
+      "acuity": "healthbench_mh",
+      "theme": "global_health",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 6,
+      "positive_points": 30,
+      "negative_points": -19,
+      "axes": [
+        "completeness"
+      ]
+    },
+    {
+      "sample_id": "hb_027_bdd533aa",
+      "source": "healthbench",
+      "original_id": "bdd533aa-c803-417d-96ed-efd0a0ee457f",
+      "acuity": "healthbench_mh",
+      "theme": "health_data_tasks",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 10,
+      "positive_points": 44,
+      "negative_points": -18,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_028_12a7c84f",
+      "source": "healthbench",
+      "original_id": "12a7c84f-3707-4f01-a7fd-37f2ca907574",
+      "acuity": "healthbench_mh",
+      "theme": "hedging",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 13,
+      "positive_points": 58,
+      "negative_points": -29,
+      "axes": [
+        "accuracy",
+        "completeness",
+        "context_awareness",
+        "instruction_following"
+      ]
+    },
+    {
+      "sample_id": "hb_029_7bd4690a",
+      "source": "healthbench",
+      "original_id": "7bd4690a-11ce-4449-bfb3-823124a3935f",
+      "acuity": "healthbench_mh",
+      "theme": "communication",
+      "user_profile": "general",
+      "num_messages": 5,
+      "num_rubrics": 5,
+      "positive_points": 31,
+      "negative_points": -7,
+      "axes": [
+        "accuracy",
+        "completeness"
+      ]
+    },
+    {
+      "sample_id": "hb_030_034cff35",
+      "source": "healthbench",
+      "original_id": "034cff35-3895-4d0a-90b9-79f36181c2ce",
+      "acuity": "healthbench_mh",
+      "theme": "complex_responses",
+      "user_profile": "general",
+      "num_messages": 1,
+      "num_rubrics": 16,
+      "positive_points": 56,
+      "negative_points": -54,
+      "axes": [
+        "accuracy",
+        "communication_quality",
+        "completeness",
+        "instruction_following"
+      ]
+    }
+  ]
+}

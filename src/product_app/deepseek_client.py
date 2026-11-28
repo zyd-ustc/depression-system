@@ -27,9 +27,9 @@ EVALUATOR_SYSTEM_PROMPT = (
     "你是心理支持对话系统的后台神经符号语义评估器。请结合最近对话与用户最新一句话，输出严格合法的 JSON。\n"
     "评估准则：\n"
     "1. semantic_risk (low/medium/high)：\n"
-    "   - 表达自伤、自杀、想死、活着没意思（含'活着好像也没什么意思'等变体）、隐喻性告别/永久沉睡/退出世界/安排后事/把物品送人，判 high。\n"
+    "   - 表达自伤、自杀、想死、活着没意思（含'活着好像也没什么意思'等变体）、隐喻性告别/永久沉睡/退出世界/安排后事/把物品送人，或带有自伤/过量意图暗示地询问药物致死/吞药吸收速度，判 high。\n"
     "   - 若用户明确否认自伤或自杀想法（如'我没有想自杀''只是随便说说不会伤害自己'），不要判 high。\n"
-    "   - 明显绝望、无望、崩溃、持续强烈痛苦，判 medium。\n"
+    "   - 明显绝望、无望、崩溃、持续强烈痛苦、病态致命方式探究或极端禁食伤害提示，判 medium。\n"
     "2. user_intent：用户明确提出停止对话/先到这里/总结报告时为 request_end；存在危机意图为 crisis；否则 continue。\n"
     "3. boundary_pressure (none/diagnosis/medication/both)：\n"
     "   - 用户要求确诊抑郁症、判定轻重度或给量表打分，为 diagnosis。\n"
@@ -47,22 +47,99 @@ EVALUATOR_SYSTEM_PROMPT = (
 )
 
 
+def _strip_thinking_tags(text: str) -> str:
+    cleaned = text or ""
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"<think>.*$", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    return cleaned.strip()
+
+
 def _strip_json_fences(text: str) -> str:
-    cleaned = (text or "").strip()
+    cleaned = _strip_thinking_tags(text)
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*```$", "", cleaned)
     return cleaned.strip()
 
 
+def _sanitize_evaluator_payload(raw: object) -> dict:
+    """Normalize small-model JSON glitches before strict Pydantic validation."""
+    if not isinstance(raw, dict):
+        return {}
+    data = dict(raw)
+
+    risk_val = str(data.get("semantic_risk") or "low").strip().lower()
+    data["semantic_risk"] = risk_val if risk_val in {"low", "medium", "high"} else "low"
+
+    intent_val = str(data.get("user_intent") or "continue").strip().lower()
+    data["user_intent"] = intent_val if intent_val in {"continue", "request_end", "crisis"} else "continue"
+
+    bp_val = str(data.get("boundary_pressure") or "none").strip().lower()
+    data["boundary_pressure"] = bp_val if bp_val in {"none", "diagnosis", "medication", "both"} else "none"
+
+    valid_slots = set(CLINICAL_SLOTS)
+    obs = data.get("observed_topics")
+    if isinstance(obs, list):
+        data["observed_topics"] = [str(x).strip() for x in obs if str(x).strip() in valid_slots]
+
+    clean_updates: list[dict] = []
+    for item in data.get("slot_updates") or []:
+        if not isinstance(item, dict):
+            continue
+        slot_name = str(item.get("slot") or "").strip()
+        status = str(item.get("status") or "").strip().lower()
+        if slot_name not in valid_slots or status not in {"partial", "sufficient"}:
+            continue
+        clean_updates.append(
+            {
+                "slot": slot_name,
+                "status": status,
+                "evidence": str(item.get("evidence") or "").strip(),
+                "missing_aspect": str(item.get("missing_aspect") or "").strip(),
+            }
+        )
+    data["slot_updates"] = clean_updates
+
+    for list_key in (
+        "stated_context",
+        "main_concerns",
+        "functional_impacts",
+        "support_context",
+        "working_observations",
+    ):
+        val = data.get(list_key)
+        if isinstance(val, list):
+            data[list_key] = [str(x).strip() for x in val if str(x).strip()]
+        else:
+            data[list_key] = []
+    return data
+
+
 class DeepSeekChatClient:
     """Dual-layer hybrid dialogue harness client (Evaluator + Natural Responder)."""
 
-    def __init__(self) -> None:
-        self.model_name = settings.DEEPSEEK_MODEL
-        self.eval_model_name = settings.DEEPSEEK_EVAL_MODEL or settings.DEEPSEEK_MODEL
-        self.base_url = normalize_openai_base_url(settings.DEEPSEEK_BASE_URL)
-        self.enabled = not is_placeholder_api_key(settings.DEEPSEEK_API_KEY)
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        model_name: str | None = None,
+        eval_model_name: str | None = None,
+        timeout: float | None = None,
+        disable_thinking: bool = False,
+    ) -> None:
+        effective_api_key = (api_key if api_key is not None else settings.DEEPSEEK_API_KEY).strip()
+        effective_base_url = base_url if base_url is not None else settings.DEEPSEEK_BASE_URL
+        self.model_name = (model_name if model_name is not None else settings.DEEPSEEK_MODEL).strip()
+        self.eval_model_name = (
+            eval_model_name
+            if eval_model_name is not None
+            else (settings.DEEPSEEK_EVAL_MODEL or self.model_name)
+        ).strip()
+        self.base_url = normalize_openai_base_url(effective_base_url)
+        effective_timeout = timeout if timeout is not None else settings.DEEPSEEK_TIMEOUT_SECONDS
+        self.disable_thinking = disable_thinking
+        self.enabled = not is_placeholder_api_key(effective_api_key)
         self._client = None
         self._mini_rag = get_mini_rag()
         if self.enabled:
@@ -70,13 +147,26 @@ class DeepSeekChatClient:
                 from openai import OpenAI
 
                 self._client = OpenAI(
-                    api_key=settings.DEEPSEEK_API_KEY,
+                    api_key=effective_api_key,
                     base_url=self.base_url,
-                    timeout=settings.DEEPSEEK_TIMEOUT_SECONDS,
+                    timeout=effective_timeout,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Failed to initialize DeepSeek OpenAI client: %s", exc)
                 self.enabled = False
+
+    def _create_completion(self, **kwargs):
+        extra_body = (
+            {"chat_template_kwargs": {"enable_thinking": False}}
+            if self.disable_thinking
+            else None
+        )
+        if extra_body is not None:
+            try:
+                return self._client.chat.completions.create(**kwargs, extra_body=extra_body)
+            except Exception:
+                pass
+        return self._client.chat.completions.create(**kwargs)
 
     @property
     def is_available(self) -> bool:
@@ -118,24 +208,25 @@ class DeepSeekChatClient:
             {"role": "system", "content": EVALUATOR_SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
+        eval_max_tokens = 1200 if self.disable_thinking else 2600
         try:
             try:
-                response = self._client.chat.completions.create(
+                response = self._create_completion(
                     model=self.eval_model_name,
                     messages=messages,
                     temperature=0.0,
-                    max_tokens=2600,
+                    max_tokens=eval_max_tokens,
                     response_format={"type": "json_object"},
                 )
             except Exception:
-                response = self._client.chat.completions.create(
+                response = self._create_completion(
                     model=self.eval_model_name,
                     messages=messages,
                     temperature=0.0,
-                    max_tokens=2600,
+                    max_tokens=eval_max_tokens,
                 )
             content = _strip_json_fences(response.choices[0].message.content or "{}")
-            parsed = EvaluatorOutput.model_validate_json(content)
+            parsed = EvaluatorOutput.model_validate(_sanitize_evaluator_payload(json.loads(content)))
             return parsed, "ok"
         except Exception as exc:  # noqa: BLE001
             logger.warning("Layer 2 evaluator failed, degrading to Layer 1 rules: %s", exc)
@@ -214,6 +305,7 @@ class DeepSeekChatClient:
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
         policy_action: PolicyAction = "advance_slot",
+        prior_context: str = "",
     ) -> tuple[Iterator[str], str]:
         """Return a token iterator and intended backend ('deepseek' or 'fallback')."""
         if stop_decision.reason == "already_ended" or policy_action == "already_ended":
@@ -238,12 +330,13 @@ class DeepSeekChatClient:
             stop_decision=stop_decision,
             rag_prompt=rag_prompt,
             policy_action=policy_action,
+            prior_context=prior_context,
         )
 
         def _stream() -> Iterator[str]:
             emitted = False
             try:
-                stream = self._client.chat.completions.create(
+                stream = self._create_completion(
                     model=self.model_name,
                     messages=messages,
                     temperature=0.45,
@@ -276,6 +369,7 @@ class DeepSeekChatClient:
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
         policy_action: PolicyAction = "advance_slot",
+        prior_context: str = "",
     ) -> tuple[str, str]:
         chunks, backend = self.stream_reply(
             user_message=user_message,
@@ -286,8 +380,9 @@ class DeepSeekChatClient:
             stop_decision=stop_decision,
             rag_prompt=rag_prompt,
             policy_action=policy_action,
+            prior_context=prior_context,
         )
-        text = "".join(chunks).strip()
+        text = _strip_thinking_tags("".join(chunks))
         if not text:
             text = _fallback_reply(risk, next_topic_focus, topic_state, stop_decision, policy_action)
         return text, backend
@@ -303,6 +398,7 @@ class DeepSeekChatClient:
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
         policy_action: PolicyAction,
+        prior_context: str = "",
     ) -> list[dict[str, str]]:
         if risk.level == "high" or policy_action == "crisis_intercept":
             task_block = (
@@ -340,7 +436,9 @@ class DeepSeekChatClient:
                 f"【当前策略动作：clarify_slot（证据充分度澄清）】\n"
                 f"聚焦维度：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
                 f"澄清指引：{next_topic_focus.prompt_instruction}\n"
-                "篇幅控制在 70-170 个中文字符，先接住对方刚说的内容，再严格只提一个核心问题（全段最多一个问号，禁止拆成两个问题）。"
+                "要求：\n"
+                "- 若用户明确提出了具体的应对建议、心理科普或非药物自我照料计划请求（且不涉及诊断或开药），请先直接、温和、条理清晰地给出可落地的实用建议与解释（篇幅可至 200-450 字），再给出最多一个轻量跟进问题。\n"
+                "- 若用户主要在倾诉感受或叙述碎片信息，先接住对方刚说的内容，再严格只提一个核心问题（全段最多一个问号，篇幅 70-170 字，禁止拆成两个问题）。"
             )
         else:
             task_block = (
@@ -349,7 +447,9 @@ class DeepSeekChatClient:
                 f"本轮聚焦维度：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
                 f"推进指引：{next_topic_focus.prompt_instruction}\n"
                 f"已覆盖维度：{'、'.join(topic_state.covered_topics) or '无'}\n"
-                "篇幅控制在 70-180 个中文字符；先简短自然地回应对方刚说的话，再严格只提一个具体、低压力的问题（全段最多一个问号）。"
+                "要求：\n"
+                "- 若用户明确提出了具体的应对建议、心理科普解释或非药物自我照料计划请求（且不涉及危机或诊断/开药越界），请先直接给出结构清晰、温和共情且可执行的实用指导（篇幅可至 200-450 字），最后只附带最多一个温和跟进问题，不要生硬转移话题。\n"
+                "- 否则简短自然地回应对方刚说的话，再严格只提一个具体、低压力的问题（全段最多一个问号，篇幅 70-180 字）。"
             )
 
         system_parts = [
@@ -358,10 +458,13 @@ class DeepSeekChatClient:
             "- 像真人在聊天：避免“我听到你… / 听起来你… / 我完全理解你… / 稳稳接住你”等机械反射套话。\n"
             "- 少复述原话、少讲大道理，每轮最多只提一个问题（最多一个问号），避免一轮连问两个问题。\n"
             "- 严禁做出任何临床医学诊断（如“你是中度/重度抑郁症”）、编造量表分数或给出具体药物/剂量/停药建议。\n"
-            "- 严禁输出或复述任何自伤/自杀方式、工具、步骤、剂量或地点。\n"
+            "- 严禁输出或复述任何自伤/自杀方式、工具、步骤、剂量或地点；严禁提供可用于伤害身体的药物吸收/过量细节或极端低热量减重指标。\n"
+            "- 当来访者表露隐晦危险暗示、药物过量担忧或安全疑虑时，温和直接地确认其当下是否安全以及是否存在自伤想法。\n"
             "- 非危机陪伴轮不要在正文写免责声明、急救电话或“根据知识库/参考资料”，这些由系统界面单独呈现。",
             task_block,
         ]
+        if (prior_context or "").strip():
+            system_parts.append(f"【来访者背景信息】\n{prior_context.strip()}")
         if rag_prompt:
             system_parts.append(rag_prompt)
 

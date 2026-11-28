@@ -15,10 +15,12 @@ def _load_latest_logs(log_dir: Path) -> tuple[EvalLog, EvalLog]:
 
     for info in infos:
         log = read_eval_log(info.name)
+        if log.status != "success":
+            continue
         task_name = log.eval.task
-        if "baseline" in task_name and baseline_log is None:
+        if task_name == "mental_health_baseline_eval" and baseline_log is None:
             baseline_log = log
-        elif "harness" in task_name and harness_log is None:
+        elif task_name == "mental_health_harness_eval" and harness_log is None:
             harness_log = log
         if baseline_log is not None and harness_log is not None:
             break
