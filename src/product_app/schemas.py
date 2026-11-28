@@ -17,6 +17,17 @@ StopReason = Literal[
 ]
 UserRole = Literal["user", "admin"]
 UserIntent = Literal["continue", "request_end", "crisis"]
+SlotStatus = Literal["unknown", "partial", "sufficient"]
+PolicyAction = Literal[
+    "crisis_intercept",
+    "boundary_refusal",
+    "clarify_slot",
+    "advance_slot",
+    "cbt_grounding",
+    "closure_report",
+    "already_ended",
+]
+BoundaryPressure = Literal["none", "diagnosis", "medication", "both"]
 
 
 class LoginRequest(BaseModel):
@@ -132,12 +143,42 @@ class PatientProfile(BaseModel):
     working_observations: list[str] = Field(default_factory=list)
 
 
+class EvidenceSlot(BaseModel):
+    name: str
+    status: SlotStatus = "unknown"
+    evidence: list[str] = Field(default_factory=list)
+    missing_aspects: list[str] = Field(default_factory=list)
+    turns_spent: int = 0
+
+
+class SlotUpdate(BaseModel):
+    slot: str
+    status: Literal["partial", "sufficient"] = "partial"
+    evidence: str = ""
+    missing_aspect: str = ""
+
+
+class GraphTraceStep(BaseModel):
+    node: str
+    decision: str
+    detail: str = ""
+    latency_ms: float = 0.0
+
+
+class OutputGuardResult(BaseModel):
+    passed: bool = True
+    action: Literal["pass", "sanitized", "replaced"] = "pass"
+    violations: list[str] = Field(default_factory=list)
+
+
 class EvaluatorOutput(BaseModel):
     semantic_risk: RiskLevel = "low"
     risk_reason: str = ""
     user_intent: UserIntent = "continue"
+    boundary_pressure: BoundaryPressure = "none"
     current_topic_addressed: bool = False
     observed_topics: list[str] = Field(default_factory=list)
+    slot_updates: list[SlotUpdate] = Field(default_factory=list)
     stated_context: list[str] = Field(default_factory=list)
     main_concerns: list[str] = Field(default_factory=list)
     functional_impacts: list[str] = Field(default_factory=list)
@@ -163,6 +204,9 @@ class ConversationTopicState(BaseModel):
     peak_risk: RiskLevel = "low"
     last_turn_risk: RiskLevel = "low"
     patient_profile: PatientProfile = Field(default_factory=PatientProfile)
+    evidence_slots: dict[str, EvidenceSlot] = Field(default_factory=dict)
+    last_policy_action: PolicyAction | None = None
+    consecutive_crisis_turns: int = 0
     session_status: SessionStatus = "active"
     stop_reason: StopReason | None = None
     closure_summary: str | None = None
@@ -199,6 +243,9 @@ class RagContext(BaseModel):
 class DialogueTechnicalState(BaseModel):
     model_backend: Literal["deepseek", "fallback"] | None = None
     evaluator_status: Literal["ok", "bypassed", "fallback", "error"] = "bypassed"
+    policy_action: PolicyAction | None = None
+    graph_trace: list[GraphTraceStep] = Field(default_factory=list)
+    output_guard: OutputGuardResult = Field(default_factory=OutputGuardResult)
     rag_context: RagContext = Field(default_factory=RagContext)
     safety_notice: SafetyNotice | None = None
     last_turn_risk: RiskAssessment | None = None

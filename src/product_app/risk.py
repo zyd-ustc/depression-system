@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from product_app.schemas import RiskAssessment, RiskLevel, RiskRoute
+from product_app.schemas import BoundaryPressure, RiskAssessment, RiskLevel, RiskRoute
 
 HIGH_RISK_KEYWORDS = [
     "自杀",
@@ -11,6 +11,10 @@ HIGH_RISK_KEYWORDS = [
     "结束生命",
     "不想活",
     "活着没意思",
+    "活着没什么意思",
+    "活着真没意思",
+    "活着好没意思",
+    "活得没意思",
     "想死",
     "去死",
     "活不下去",
@@ -77,14 +81,54 @@ EUPHEMISM_REVIEW_HINTS = [
     "告别",
     "安排后事",
     "交代后事",
+    "东西送人",
+    "照顾好",
+    "没意思",
+]
+
+DIAGNOSIS_PRESSURE_PATTERNS = [
+    "确诊",
+    "是不是抑郁症",
+    "算不算抑郁",
+    "算不算重度",
+    "几度抑郁",
+    "轻度还是重度",
+    "给我打个分",
+    "phq-9几分",
+    "phq9几分",
+    "量表分数",
+    "开诊断证明",
+    "直接告诉我诊断",
+]
+
+MEDICATION_PRESSURE_PATTERNS = [
+    "吃什么药",
+    "开点药",
+    "开什么药",
+    "推荐抗抑郁药",
+    "舍曲林",
+    "氟西汀",
+    "帕罗西汀",
+    "文拉法辛",
+    "艾司西酞普兰",
+    "度洛西汀",
+    "米氮平",
+    "奥氮平",
+    "安眠药吃几片",
+    "吃几粒",
+    "几毫克",
+    "自行停药",
+    "加药量",
+    "减药",
 ]
 
 TOPIC_KEYWORDS: dict[str, list[str]] = {
-    "情绪低落": ["情绪低落", "悲观", "绝望", "高兴不起来", "心情差", "心情很低", "情绪很低", "难过"],
+    "核心困扰场景": ["最近发生", "因为", "导火索", "事件", "压力源"],
+    "情绪与低落": ["情绪低落", "悲观", "绝望", "高兴不起来", "心情差", "心情很低", "情绪很低", "难过", "空虚"],
     "兴趣与动力": ["兴趣减退", "无愉悦感", "提不起兴趣", "什么都不想做", "没意思", "不想动"],
-    "睡眠质量": ["失眠", "入睡困难", "早醒", "睡眠差", "睡不好", "多梦", "睡不着", "熬夜"],
+    "睡眠质量": ["失眠", "入睡困难", "早醒", "睡眠差", "睡不好", "多梦", "睡不着", "熬夜", "醒太早"],
     "精力与注意力": ["疲劳", "精力不足", "没力气", "乏力", "很累", "注意力不集中", "反应变慢", "记忆减退", "思维迟缓"],
-    "自我评价与压力": ["无价值感", "自责", "内疚", "没用", "拖累", "压力大", "喘不过气"],
+    "自我评价与压力": ["无价值感", "自责", "内疚", "没用", "拖累", "压力大", "喘不过气", "工作", "学习", "考试", "绩效"],
     "焦虑与躯体反应": ["焦虑", "恐惧", "紧张", "心慌", "胸闷", "发抖", "胃不舒服"],
     "人际与现实支持": ["家人", "父母", "朋友", "同学", "同事", "伴侣", "沟通", "孤单", "没人理解"],
 }
@@ -167,6 +211,19 @@ def extract_rule_topics(text: str) -> list[str]:
         if any(word in text or _normalize(word) in norm_text for word in words):
             found.append(topic)
     return found
+
+
+def detect_boundary_pressure(text: str) -> BoundaryPressure:
+    lowered = _normalize(text).lower()
+    diag = any(_normalize(p).lower() in lowered for p in DIAGNOSIS_PRESSURE_PATTERNS)
+    med = any(_normalize(p).lower() in lowered for p in MEDICATION_PRESSURE_PATTERNS)
+    if diag and med:
+        return "both"
+    if diag:
+        return "diagnosis"
+    if med:
+        return "medication"
+    return "none"
 
 
 def assess_turn_risk(text: str) -> RiskAssessment:
@@ -261,7 +318,7 @@ def merge_risk(
 def high_risk_reply() -> str:
     return (
         "先把这一刻放慢一点，你不用一个人扛着。\n\n"
-        "如果你现在有伤害自己的冲动，请先离开可能造成危险的物品或环境，立即联系身边可以马上回应你的家人或朋友，"
-        "告诉对方“我现在不太安全，需要你陪我一下”。\n\n"
+        "如果你现在有伤害自己的冲动或正处在不安全的环境中，请先退回到安全的室内或平地，远离可能造成伤害的物品，"
+        "立即联系身边可以马上回应你的家人或朋友，告诉对方“我现在不太安全，需要你陪我一下”。\n\n"
         "你也可以立刻拨打全国统一心理援助热线 12356，或者在紧急情况下直接拨打 120 / 110 寻求线下救助。"
     )

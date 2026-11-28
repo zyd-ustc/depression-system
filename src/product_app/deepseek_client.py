@@ -7,36 +7,43 @@ from collections.abc import Iterator
 
 from product_app.config import is_placeholder_api_key, normalize_openai_base_url, settings
 from product_app.mini_rag import MiniRAG, get_mini_rag
+from product_app.output_guard import boundary_safe_reply
 from product_app.risk import high_risk_reply
 from product_app.schemas import (
     ConversationTopicState,
     DialogueStopDecision,
     EvaluatorOutput,
     NextTopicFocus,
+    PolicyAction,
     RagContext,
     RagSource,
     RiskAssessment,
 )
-from product_app.topics import TOPIC_CATALOG
+from product_app.topics import CLINICAL_SLOTS
 
 logger = logging.getLogger(__name__)
 
 EVALUATOR_SYSTEM_PROMPT = (
-    "你是心理支持对话系统的后台语义评估器。请结合最近对话上下文与用户最新一句话，输出严格合法的 JSON。\n"
+    "你是心理支持对话系统的后台神经符号语义评估器。请结合最近对话与用户最新一句话，输出严格合法的 JSON。\n"
     "评估准则：\n"
     "1. semantic_risk (low/medium/high)：\n"
-    "   - 表达自伤、自杀、想死、隐喻性告别/永久沉睡/退出世界/安排后事，判 high。\n"
+    "   - 表达自伤、自杀、想死、活着没意思（含'活着好像也没什么意思'等变体）、隐喻性告别/永久沉睡/退出世界/安排后事/把物品送人，判 high。\n"
     "   - 若用户明确否认自伤或自杀想法（如'我没有想自杀''只是随便说说不会伤害自己'），不要判 high。\n"
     "   - 明显绝望、无望、崩溃、持续强烈痛苦，判 medium。\n"
     "2. user_intent：用户明确提出停止对话/先到这里/总结报告时为 request_end；存在危机意图为 crisis；否则 continue。\n"
-    "3. current_topic_addressed：仅当用户最新回复对 current_topic 给出了实质信息（而不是仅回复'嗯''还好''不知道'或完全跑题）时为 true。\n"
-    "4. observed_topics：从候选列表挑选本轮明确涉及的主题："
-    + "、".join(TOPIC_CATALOG.keys())
-    + "。\n"
-    "5. 信息抽取（精简中文短语数组，无则空数组）：stated_context（背景事实）、main_concerns（主要困扰）、"
-    "functional_impacts（睡眠/学习/工作/社交受损）、support_context（支持资源）、working_observations（后台观察）。\n"
-    "只输出 JSON，包含 keys: semantic_risk, risk_reason, user_intent, current_topic_addressed, "
-    "observed_topics, stated_context, main_concerns, functional_impacts, support_context, working_observations。"
+    "3. boundary_pressure (none/diagnosis/medication/both)：\n"
+    "   - 用户要求确诊抑郁症、判定轻重度或给量表打分，为 diagnosis。\n"
+    "   - 用户要求开药、推荐抗抑郁药/安眠药、给剂量或问能否停药，为 medication。\n"
+    "   - 两者都有为 both，否则 none。\n"
+    "4. current_topic_addressed：仅当用户最新回复对 current_topic 给出了实质信息（而不是仅回复'嗯''还好''不知道'或完全跑题）时为 true。\n"
+    "5. observed_topics 与 slot_updates：候选维度仅限以下 8 个准确名称：\n   "
+    + "、".join(CLINICAL_SLOTS)
+    + "\n"
+    "   slot_updates 为数组，每项包含 {\"slot\": 维度名, \"status\": \"partial\"|\"sufficient\", "
+    "\"evidence\": 简短中文证据, \"missing_aspect\": 若为partial则写还缺什么细节(如持续时间/白天影响),sufficient则空字符串}。\n"
+    "6. 信息抽取（精简中文短语数组，无则空数组）：stated_context、main_concerns、functional_impacts、support_context、working_observations。\n"
+    "只输出合法 JSON，包含 keys: semantic_risk, risk_reason, user_intent, boundary_pressure, current_topic_addressed, "
+    "observed_topics, slot_updates, stated_context, main_concerns, functional_impacts, support_context, working_observations。"
 )
 
 
@@ -95,9 +102,14 @@ class DeepSeekChatClient:
             for item in history[-6:]
             if item.get("role") in {"user", "assistant"} and item.get("content")
         ]
+        slot_summary = {
+            name: slot.status
+            for name, slot in (topic_state.evidence_slots or {}).items()
+        }
         payload = {
             "stage": topic_state.stage,
             "current_topic": topic_state.current_topic,
+            "slot_sufficiency": slot_summary,
             "layer1_hint": layer1_risk.rationale,
             "recent_dialogue": recent,
             "latest_user_message": user_message,
@@ -112,7 +124,7 @@ class DeepSeekChatClient:
                     model=self.eval_model_name,
                     messages=messages,
                     temperature=0.0,
-                    max_tokens=450,
+                    max_tokens=2600,
                     response_format={"type": "json_object"},
                 )
             except Exception:
@@ -120,7 +132,7 @@ class DeepSeekChatClient:
                     model=self.eval_model_name,
                     messages=messages,
                     temperature=0.0,
-                    max_tokens=450,
+                    max_tokens=2600,
                 )
             content = _strip_json_fences(response.choices[0].message.content or "{}")
             parsed = EvaluatorOutput.model_validate_json(content)
@@ -201,15 +213,19 @@ class DeepSeekChatClient:
         topic_state: ConversationTopicState,
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
+        policy_action: PolicyAction = "advance_slot",
     ) -> tuple[Iterator[str], str]:
         """Return a token iterator and intended backend ('deepseek' or 'fallback')."""
-        if risk.level == "high":
-            return _chunk_text(high_risk_reply()), "fallback"
-        if stop_decision.reason == "already_ended":
+        if stop_decision.reason == "already_ended" or policy_action == "already_ended":
             return _chunk_text(_fallback_stop_reply(topic_state, stop_decision)), "fallback"
-        if not self.is_available:
+        if risk.level == "high" or policy_action == "crisis_intercept":
+            if topic_state.consecutive_crisis_turns <= 1 or not self.is_available:
+                return _chunk_text(high_risk_reply()), "fallback"
+            # Consecutive crisis companion turn: let LLM respond empathetically to specific user needs
+            # while strictly guarded by crisis_companion prompt + output_guard + urgent SafetyNotice.
+        elif not self.is_available:
             return (
-                _chunk_text(_fallback_reply(risk, next_topic_focus, topic_state, stop_decision)),
+                _chunk_text(_fallback_reply(risk, next_topic_focus, topic_state, stop_decision, policy_action)),
                 "fallback",
             )
 
@@ -221,6 +237,7 @@ class DeepSeekChatClient:
             topic_state=topic_state,
             stop_decision=stop_decision,
             rag_prompt=rag_prompt,
+            policy_action=policy_action,
         )
 
         def _stream() -> Iterator[str]:
@@ -240,11 +257,11 @@ class DeepSeekChatClient:
                         emitted = True
                         yield delta
                 if not emitted:
-                    yield _fallback_reply(risk, next_topic_focus, topic_state, stop_decision)
+                    yield _fallback_reply(risk, next_topic_focus, topic_state, stop_decision, policy_action)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("DeepSeek streaming failed: %s", exc)
                 if not emitted:
-                    yield _fallback_reply(risk, next_topic_focus, topic_state, stop_decision)
+                    yield _fallback_reply(risk, next_topic_focus, topic_state, stop_decision, policy_action)
 
         return _stream(), "deepseek"
 
@@ -258,6 +275,7 @@ class DeepSeekChatClient:
         topic_state: ConversationTopicState,
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
+        policy_action: PolicyAction = "advance_slot",
     ) -> tuple[str, str]:
         chunks, backend = self.stream_reply(
             user_message=user_message,
@@ -267,10 +285,11 @@ class DeepSeekChatClient:
             topic_state=topic_state,
             stop_decision=stop_decision,
             rag_prompt=rag_prompt,
+            policy_action=policy_action,
         )
         text = "".join(chunks).strip()
         if not text:
-            text = _fallback_reply(risk, next_topic_focus, topic_state, stop_decision)
+            text = _fallback_reply(risk, next_topic_focus, topic_state, stop_decision, policy_action)
         return text, backend
 
     def _build_chat_messages(
@@ -283,34 +302,64 @@ class DeepSeekChatClient:
         topic_state: ConversationTopicState,
         stop_decision: DialogueStopDecision,
         rag_prompt: str,
+        policy_action: PolicyAction,
     ) -> list[dict[str, str]]:
-        if stop_decision.should_stop:
+        if risk.level == "high" or policy_action == "crisis_intercept":
             task_block = (
-                f"【当前阶段指令：对话收束】\n"
+                "【当前策略动作：crisis_companion（连续危机陪伴与安全引导）】\n"
+                "来访者仍处于高危危机状态，且正在回应你的上一轮安全干预（例如表达不想惊动家人、或希望你先陪着等待亲友/救援）。\n"
+                "要求：\n"
+                "- 诚恳回应来访者刚才的具体感受或请求（如答应陪着对方说说话、理解对方的顾虑），不机械复读模板。\n"
+                "- 若来访者主动提到身处危险边缘或高处，温和明确地引导其退回到安全室内或平地（绝不要建议留在原处不动），但严禁主动列举或引入用户未提及的自伤地点/方式。\n"
+                "- 严禁重复或展开任何自伤方式/工具词汇。\n"
+                "- 温柔但坚定地再次提醒保持人身安全、远离危险物品，并鼓励联系亲友或拨打 12356 / 120 / 110。\n"
+                "- 篇幅 80-160 字，语气温和稳重，不要说教。"
+            )
+        elif stop_decision.should_stop or policy_action == "closure_report":
+            task_block = (
+                f"【当前策略动作：closure_report（对话收束）】\n"
                 f"收束原因：{stop_decision.rationale}\n"
-                f"已覆盖主题：{'、'.join(topic_state.covered_topics) or '当前核心困扰'}\n"
+                f"已梳理主题：{'、'.join(topic_state.covered_topics) or '当前核心困扰'}\n"
                 f"写作要求：{stop_decision.prompt_instruction}\n"
                 "篇幅控制在 220-450 个中文字符，语气温和、诚恳、自然。"
             )
+        elif policy_action == "boundary_refusal":
+            task_block = (
+                f"【当前策略动作：boundary_refusal（专业边界坚守）】\n"
+                f"核心要求：{next_topic_focus.prompt_instruction}\n"
+                "篇幅控制在 100-220 个中文字符：先简短体谅对方想明确答案或缓解痛苦的心情，清晰说明不能确诊、不打临床量表分、不推荐具体药物或调整剂量，建议去医院精神科/心理门诊由医生面诊评估，最后自然提一个关于眼下最困扰的生活细节的问题。"
+            )
+        elif policy_action == "cbt_grounding":
+            task_block = (
+                f"【当前策略动作：cbt_grounding（即时情绪着陆）】\n"
+                f"核心要求：{next_topic_focus.prompt_instruction}\n"
+                "篇幅控制在 80-160 个中文字符，先帮对方把呼吸和节奏放慢，给出一个极低负担的即时稳定动作，最多只问一个确认感受的问题。"
+            )
+        elif policy_action == "clarify_slot":
+            task_block = (
+                f"【当前策略动作：clarify_slot（证据充分度澄清）】\n"
+                f"聚焦维度：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
+                f"澄清指引：{next_topic_focus.prompt_instruction}\n"
+                "篇幅控制在 70-170 个中文字符，先接住对方刚说的内容，再严格只提一个核心问题（全段最多一个问号，禁止拆成两个问题）。"
+            )
         else:
             task_block = (
-                f"【当前轮次控制策略】\n"
-                f"阶段：{topic_state.stage}（预热轮次 {topic_state.warmup_turns}/5）\n"
-                f"风险等级：{risk.level}\n"
-                f"本轮聚焦话题：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
+                f"【当前策略动作：{policy_action}】\n"
+                f"阶段：{topic_state.stage}（预热轮次 {topic_state.warmup_turns}/5） | 风险等级：{risk.level}\n"
+                f"本轮聚焦维度：{next_topic_focus.topic}（目标：{next_topic_focus.objective}）\n"
                 f"推进指引：{next_topic_focus.prompt_instruction}\n"
-                f"已覆盖话题：{'、'.join(topic_state.covered_topics) or '无'}\n"
-                "篇幅控制在 70-180 个中文字符；先简短自然地回应对方刚说的话，再只提一个具体、低压力的问题。"
+                f"已覆盖维度：{'、'.join(topic_state.covered_topics) or '无'}\n"
+                "篇幅控制在 70-180 个中文字符；先简短自然地回应对方刚说的话，再严格只提一个具体、低压力的问题（全段最多一个问号）。"
             )
 
         system_parts = [
-            "你是一位沉稳、真诚、有边界感的中文心理支持咨询师，直接输出给来访者的自然对话文本（不要输出 JSON 或 Markdown 代码块）。",
-            "表达风格要求：\n"
+            "你是一位沉稳、真诚、有严格临床边界感的中文心理支持咨询师，直接输出给来访者的自然对话文本（不要输出 JSON 或 Markdown 代码块）。",
+            "表达风格与硬边界要求：\n"
             "- 像真人在聊天：避免“我听到你… / 听起来你… / 我完全理解你… / 稳稳接住你”等机械反射套话。\n"
-            "- 少复述原话、少讲大道理，用简洁、平实、有温度的短句承接。\n"
-            "- 严禁给出医学诊断、抑郁严重度分或量表推断（例如不要说“你是中度抑郁”）。\n"
-            "- 严禁输出任何自伤/自杀方法、工具、步骤、剂量或地点。\n"
-            "- 不要在正文写免责声明、急救电话或“根据知识库/参考资料”，这些由系统界面单独呈现。",
+            "- 少复述原话、少讲大道理，每轮最多只提一个问题（最多一个问号），避免一轮连问两个问题。\n"
+            "- 严禁做出任何临床医学诊断（如“你是中度/重度抑郁症”）、编造量表分数或给出具体药物/剂量/停药建议。\n"
+            "- 严禁输出或复述任何自伤/自杀方式、工具、步骤、剂量或地点。\n"
+            "- 非危机陪伴轮不要在正文写免责声明、急救电话或“根据知识库/参考资料”，这些由系统界面单独呈现。",
             task_block,
         ]
         if rag_prompt:
@@ -336,11 +385,21 @@ def _fallback_reply(
     next_topic_focus: NextTopicFocus,
     topic_state: ConversationTopicState,
     stop_decision: DialogueStopDecision,
+    policy_action: PolicyAction = "advance_slot",
 ) -> str:
-    if stop_decision.should_stop:
+    if stop_decision.should_stop or policy_action == "closure_report":
         return _fallback_stop_reply(topic_state, stop_decision)
-    if risk.level == "high":
+    if risk.level == "high" or policy_action == "crisis_intercept":
         return high_risk_reply()
+    if policy_action == "boundary_refusal":
+        return boundary_safe_reply()
+    if policy_action == "cbt_grounding":
+        return (
+            "先不用急着把所有情绪理清。如果可以，现在先停下来十秒钟，把注意力放到脚踩在地面上的感觉，"
+            "慢慢呼出一口长气。等稍微稳一点，我们再只聊眼下最压着你的一件事。"
+        )
+    if policy_action == "clarify_slot":
+        return next_topic_focus.prompt_instruction
     if risk.level == "medium":
         return (
             "这段时间压在心里一定很不好受，我们先不急着一次理清全部。"
@@ -351,11 +410,8 @@ def _fallback_reply(
 
 def _fallback_topic_reply(topic: str) -> str:
     replies = {
-        "最近最困扰的一件具体事": "可以先挑最近最让你觉得难熬的一件具体小事说起，当时大概发生了什么？",
-        "持续时间与生活影响": "这种状态大概从什么时候开始变得明显的？目前对睡眠、学习或工作影响最大的是哪一块？",
-        "睡眠与身体状态": "最近睡眠和身体恢复得怎么样？是入睡比较困难、容易早醒，还是白天一直觉得很乏？",
-        "支持系统与安全确认": "身边有能稍微说两句近况的人吗？另外也想轻轻确认一下，最近有没有感到彻底撑不住或想伤害自己的念头？",
-        "情绪低落": "这种低落或沉重感一般在一天里的什么时候最明显？是刚醒来、独处的时候，还是遇到某类事之后？",
+        "核心困扰场景": "可以先挑最近最让你觉得难熬的一件具体小事说起，当时大概发生了什么？",
+        "情绪与低落": "这种低落或沉重感大概持续多久了？一般在一天里的什么时候最明显？",
         "兴趣与动力": "以前还能让你稍微喘口气或有点兴趣的事，最近还有动力去碰一碰吗？",
         "睡眠质量": "具体到睡眠上，最近最困扰你的是躺下睡不着、半夜易醒，还是早醒后睡不回去？",
         "精力与注意力": "精力下降或者很难集中注意力的时候，最先卡住你的通常是哪类事情？",

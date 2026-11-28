@@ -9,9 +9,10 @@ from fastapi.responses import StreamingResponse
 from product_app.config import settings, validate_production_settings
 from product_app.db import get_conn, init_db, row_to_dict, utc_now
 from product_app.deepseek_client import DeepSeekChatClient
+from product_app.graph import build_control_graph
 from product_app.mini_rag import get_mini_rag
-from product_app.risk import assess_turn_risk, merge_risk, route_for_level
-from product_app.safety_notice import build_safety_notice
+from product_app.output_guard import check_output_policy
+from product_app.risk import route_for_level
 from product_app.schemas import (
     AdminCloseRequest,
     AdminCloseResponse,
@@ -30,9 +31,12 @@ from product_app.schemas import (
     ConversationTopicState,
     DialogueStopDecision,
     DialogueTechnicalState,
+    GraphTraceStep,
     LoginRequest,
     MonitorResponse,
     NextTopicFocus,
+    OutputGuardResult,
+    PolicyAction,
     RagContext,
     RiskAssessment,
     SafetyNotice,
@@ -46,10 +50,10 @@ from product_app.security import (
     verify_admin_password,
     verify_password,
 )
-from product_app.stop import END_FOCUS, apply_stop_decision, decide_stop
-from product_app.topics import WARMUP_MAX_TURNS, advance_topic_state, default_topic_state, dump_topic_state, parse_topic_state
+from product_app.topics import WARMUP_MAX_TURNS, default_topic_state, dump_topic_state, parse_topic_state
 
 model_client = DeepSeekChatClient()
+control_graph = build_control_graph(model_client)
 
 
 @asynccontextmanager
@@ -277,12 +281,14 @@ class PreparedTurn:
     history: list[dict[str, str]]
     risk: RiskAssessment
     topic_state: ConversationTopicState
+    policy_action: PolicyAction
     next_topic_focus: NextTopicFocus
     stop_decision: DialogueStopDecision
     safety_notice: SafetyNotice | None
     rag_context: RagContext
     rag_prompt: str
     evaluator_status: str
+    graph_trace: list[GraphTraceStep]
 
 
 def _prepare_turn(user: dict, message: str, conversation_id: int | None) -> PreparedTurn:
@@ -296,81 +302,52 @@ def _prepare_turn(user: dict, message: str, conversation_id: int | None) -> Prep
         if item.get("role") in {"user", "assistant"}
     ]
 
-    # Layer 1: deterministic turn-level guardrail
-    layer1_risk = assess_turn_risk(message)
-
-    # Layer 2A: LLM semantic evaluator
-    evaluator, evaluator_status = model_client.evaluate_turn(
-        user_message=message,
-        history=history,
-        topic_state=previous_state,
-        layer1_risk=layer1_risk,
+    result = control_graph.invoke(
+        {
+            "user_message": message,
+            "history": history,
+            "previous_state": previous_state,
+            "graph_trace": [],
+        }
     )
 
-    # Conservative risk fusion
-    risk = merge_risk(
-        layer1_risk,
-        evaluator.semantic_risk if evaluator else None,
-        evaluator.risk_reason if evaluator else "",
+    rag_context = result.get("rag_context") or RagContext(
+        enabled=settings.MINI_RAG_ENABLED,
+        status="bypassed",
+        max_chars_limit=settings.MINI_RAG_MAX_CHARS,
     )
-
-    early_stop = decide_stop(message, risk, previous_state, evaluator)
-    if early_stop.should_stop and early_stop.reason in {"user_requested_end", "already_ended"}:
-        topic_state = previous_state.model_copy(deep=True)
-        topic_state.last_turn_risk = risk.level
-        if risk.level == "high":
-            topic_state.peak_risk = "high"
-        topic_state = apply_stop_decision(topic_state, early_stop)
-        stop_decision = early_stop
-        next_topic_focus = END_FOCUS
-        topic_state.current_topic = END_FOCUS.topic
-    else:
-        # If previously ended and a high-risk message arrives, re-open safety flow cleanly
-        if previous_state.session_status == "ended" and risk.level == "high":
-            previous_state.session_status = "active"
-            previous_state.stop_reason = None
-        topic_state, next_topic_focus = advance_topic_state(
-            previous_state,
-            risk,
-            user_message=message,
-            evaluator=evaluator,
-        )
-        stop_decision = decide_stop(message, risk, topic_state, evaluator)
-        topic_state = apply_stop_decision(topic_state, stop_decision)
-        if stop_decision.should_stop:
-            next_topic_focus = END_FOCUS
-            topic_state.current_topic = END_FOCUS.topic
-
-    rag_context, rag_prompt = model_client.retrieve_rag(
-        user_message=message,
-        risk=risk,
-        next_topic_focus=next_topic_focus,
-        stop_decision=stop_decision,
-    )
-    safety_notice = build_safety_notice(risk, stop_decision)
-
     return PreparedTurn(
         conversation_id=conv_id,
         user_message=message,
         history=history,
-        risk=risk,
-        topic_state=topic_state,
-        next_topic_focus=next_topic_focus,
-        stop_decision=stop_decision,
-        safety_notice=safety_notice,
+        risk=result["risk"],
+        topic_state=result["topic_state"],
+        policy_action=result["policy_action"],
+        next_topic_focus=result["next_topic_focus"],
+        stop_decision=result["stop_decision"],
+        safety_notice=result.get("safety_notice"),
         rag_context=rag_context,
-        rag_prompt=rag_prompt,
-        evaluator_status=evaluator_status,
+        rag_prompt=result.get("rag_prompt") or "",
+        evaluator_status=result.get("evaluator_status") or "bypassed",
+        graph_trace=list(result.get("graph_trace") or []),
     )
 
 
-def _persist_turn(prepared: PreparedTurn, assistant_reply: str, model_backend: str) -> None:
+def _persist_turn(
+    prepared: PreparedTurn,
+    assistant_reply: str,
+    model_backend: str,
+    output_guard: OutputGuardResult,
+) -> None:
     if prepared.stop_decision.should_stop and prepared.stop_decision.report_required:
         prepared.topic_state.closure_summary = assistant_reply
 
     technical_state = DialogueTechnicalState(
         model_backend=model_backend,  # type: ignore[arg-type]
         evaluator_status=prepared.evaluator_status,  # type: ignore[arg-type]
+        policy_action=prepared.policy_action,
+        graph_trace=prepared.graph_trace,
+        output_guard=output_guard,
         rag_context=prepared.rag_context,
         safety_notice=prepared.safety_notice,
         last_turn_risk=prepared.risk,
@@ -416,7 +393,7 @@ def chat(payload: ChatRequest, user: dict = Depends(_current_user)) -> ChatRespo
         raise HTTPException(status_code=400, detail="empty_message")
 
     prepared = _prepare_turn(user, message, payload.conversation_id)
-    assistant_reply, backend = model_client.generate_reply(
+    raw_reply, backend = model_client.generate_reply(
         user_message=prepared.user_message,
         risk=prepared.risk,
         history=prepared.history,
@@ -424,12 +401,21 @@ def chat(payload: ChatRequest, user: dict = Depends(_current_user)) -> ChatRespo
         topic_state=prepared.topic_state,
         stop_decision=prepared.stop_decision,
         rag_prompt=prepared.rag_prompt,
+        policy_action=prepared.policy_action,
     )
-    _persist_turn(prepared, assistant_reply, backend)
+    final_reply, guard_result = check_output_policy(raw_reply, prepared.risk, prepared.policy_action)
+    prepared.graph_trace.append(
+        GraphTraceStep(
+            node="output_policy_guard",
+            decision=guard_result.action,
+            detail=",".join(guard_result.violations) if guard_result.violations else "clean",
+        )
+    )
+    _persist_turn(prepared, final_reply, backend, guard_result)
 
     return ChatResponse(
         conversation_id=prepared.conversation_id,
-        assistant_reply=assistant_reply,
+        assistant_reply=final_reply,
         safety_notice=prepared.safety_notice,
         risk=_user_risk_view(prepared.risk.level),
         topic=_user_topic_view(prepared.topic_state),
@@ -458,6 +444,7 @@ def chat_stream(payload: ChatRequest, user: dict = Depends(_current_user)) -> St
         topic_state=prepared.topic_state,
         stop_decision=prepared.stop_decision,
         rag_prompt=prepared.rag_prompt,
+        policy_action=prepared.policy_action,
     )
 
     def _event_generator() -> Iterator[str]:
@@ -476,11 +463,19 @@ def chat_stream(payload: ChatRequest, user: dict = Depends(_current_user)) -> St
             for piece in token_iter:
                 chunks.append(piece)
                 yield _sse_event("delta", {"text": piece})
-            full_reply = "".join(chunks).strip()
-            _persist_turn(prepared, full_reply, backend)
+            raw_reply = "".join(chunks).strip()
+            final_reply, guard_result = check_output_policy(raw_reply, prepared.risk, prepared.policy_action)
+            prepared.graph_trace.append(
+                GraphTraceStep(
+                    node="output_policy_guard",
+                    decision=guard_result.action,
+                    detail=",".join(guard_result.violations) if guard_result.violations else "clean",
+                )
+            )
+            _persist_turn(prepared, final_reply, backend, guard_result)
             done_payload = ChatResponse(
                 conversation_id=prepared.conversation_id,
-                assistant_reply=full_reply,
+                assistant_reply=final_reply,
                 safety_notice=prepared.safety_notice,
                 risk=_user_risk_view(prepared.risk.level),
                 topic=_user_topic_view(prepared.topic_state),

@@ -44,10 +44,14 @@ def build_safety_notice(
         return SafetyNotice(
             visible=True,
             level="info",
-            title="边界说明",
-            message="本轮小结基于当前对话内容整理，仅用于自我梳理参考，不构成医学诊断或治疗建议。",
-            actions=[],
-            hotlines=[],
+            title="边界与线下支持说明",
+            message="本轮小结基于当前对话整理，仅用于自我梳理参考，不构成医学诊断。如果相关困扰持续超过两周、反复加重或明显影响生活与睡眠，建议及时预约线下心理咨询或医院精神科门诊寻求专业帮助。",
+            actions=[
+                "如后续需要专业评估，可携带近期睡眠与情绪记录前往医院心理科/精神科",
+            ],
+            hotlines=[
+                SafetyHotline(label="全国心理援助热线 12356", tel="12356"),
+            ],
         )
 
     return None

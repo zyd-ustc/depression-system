@@ -38,3 +38,4 @@ frontend/dist/
 data/product_app.sqlite3*
 data/knowledge_index.db*
 backups/
+eval_harness/logs/

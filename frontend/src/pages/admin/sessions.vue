@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MonitorResponse } from '@/api/types';
+import type { EvidenceSlot, MonitorResponse, SlotStatus } from '@/api/types';
 import { ReloadOutlined, StopOutlined } from '@ant-design/icons-vue';
 import { message } from 'ant-design-vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -34,8 +34,20 @@ const selected = computed(() =>
 );
 const technical = computed(() => selected.value?.technical_state ?? null);
 const ragSources = computed(() => technical.value?.rag_context?.sources ?? []);
+const evidenceSlots = computed<EvidenceSlot[]>(() => {
+  const slots = selected.value?.topic_state?.evidence_slots ?? {};
+  return Object.values(slots);
+});
+const graphTrace = computed(() => technical.value?.graph_trace ?? []);
+const outputGuard = computed(() => technical.value?.output_guard ?? null);
 const topicStateJson = computed(() => selected.value ? JSON.stringify(selected.value.topic_state, null, 2) : '{}');
 const canForceClose = computed(() => Boolean(selected.value && selected.value.topic_state.session_status !== 'ended'));
+
+function slotLabel(status: SlotStatus) {
+  if (status === 'sufficient') return '已充分';
+  if (status === 'partial') return '待澄清';
+  return '未提及';
+}
 
 function formatTime(value: string | null) {
   if (!value) return '-';
@@ -136,7 +148,7 @@ watch(filter, () => {
       <header class="page-head compact">
         <span class="eyebrow">Session Monitoring</span>
         <h1 id="sessions-title">会话监控</h1>
-        <p>实时查看双层风险评估、话题推进、动态来访者侧写，并在必要时人工介入收束会话。</p>
+        <p>实时查看 LangGraph 轨迹、8 维证据槽位充分度、双层风险评估与输出合规护栏。</p>
         <a-button :loading="loading" @click="load(true)">
           <template #icon>
             <ReloadOutlined />
@@ -188,16 +200,16 @@ watch(filter, () => {
 
           <section class="detail-grid">
             <article class="plain-panel">
-              <h2>双层风险评估</h2>
+              <h2>双层风险与策略动作</h2>
               <dl class="compact-kv">
                 <dt>本轮风险</dt>
                 <dd>{{ selected.risk.level }} ({{ selected.risk.layer_source }})</dd>
                 <dt>历史峰值</dt>
                 <dd>{{ selected.peak_risk }}</dd>
-                <dt>评估器状态</dt>
-                <dd>{{ technical?.evaluator_status || '-' }}</dd>
-                <dt>否定词保护</dt>
-                <dd>{{ asText(selected.risk.negated_keywords) }}</dd>
+                <dt>策略动作</dt>
+                <dd>{{ technical?.policy_action || selected.topic_state.last_policy_action || '-' }}</dd>
+                <dt>输出护栏</dt>
+                <dd>{{ outputGuard ? `${outputGuard.action}${outputGuard.violations.length ? ` (${outputGuard.violations.join(', ')})` : ''}` : '-' }}</dd>
                 <dt>依据</dt>
                 <dd>{{ selected.risk.rationale || '-' }}</dd>
               </dl>
@@ -220,6 +232,19 @@ watch(filter, () => {
             </article>
           </section>
 
+          <article v-if="evidenceSlots.length" class="plain-panel">
+            <h2>8 维临床证据槽位充分度</h2>
+            <div class="slot-matrix">
+              <div v-for="slot in evidenceSlots" :key="slot.name" class="slot-card" :class="`is-${slot.status}`">
+                <div class="slot-card-head">
+                  <span>{{ slot.name }}</span>
+                  <em>{{ slotLabel(slot.status) }}</em>
+                </div>
+                <small>{{ slot.evidence.length ? slot.evidence.join('；') : '尚无直接证据' }}</small>
+              </div>
+            </div>
+          </article>
+
           <section class="monitor-history modern" role="log" aria-live="polite">
             <article v-for="(item, index) in selected.messages" :key="`${item.created_at}-${index}`" :class="`is-${item.role}`">
               <span>{{ item.role === 'user' ? '用户' : (item.role === 'assistant' ? '系统' : '介入') }}</span>
@@ -231,14 +256,17 @@ watch(filter, () => {
 
           <section class="detail-grid">
             <article class="plain-panel">
-              <h2>RAG 检索与技术状态</h2>
+              <h2>LangGraph 流转轨迹与 RAG</h2>
+              <ul v-if="graphTrace.length" class="clean-list">
+                <li v-for="(step, idx) in graphTrace" :key="`${step.node}-${idx}`">
+                  <strong>{{ step.node }}</strong> → {{ step.decision }} ({{ step.latency_ms }}ms)
+                </li>
+              </ul>
               <dl class="compact-kv">
                 <dt>生成后端</dt>
                 <dd>{{ technical?.model_backend || '-' }}</dd>
                 <dt>RAG 状态</dt>
                 <dd>{{ technical?.rag_context?.status || '-' }} ({{ technical?.rag_context?.total_chunks_returned ?? 0 }} 片段)</dd>
-                <dt>查询词</dt>
-                <dd>{{ technical?.rag_context?.query || '-' }}</dd>
               </dl>
               <ul class="clean-list">
                 <li v-for="source in ragSources" :key="`${source.rank}-${source.section}`">

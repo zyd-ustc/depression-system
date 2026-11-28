@@ -65,7 +65,7 @@ def run_deepseek_check() -> dict:
         evaluator.semantic_risk if evaluator else None,
         evaluator.risk_reason if evaluator else "",
     )
-    state, focus = advance_topic_state(default_topic_state(), risk, user_message=user_msg, evaluator=evaluator)
+    state, action, focus = advance_topic_state(default_topic_state(), risk, user_message=user_msg, evaluator=evaluator)
     stop = decide_stop(user_msg, risk, state, evaluator)
     reply, backend = client.generate_reply(
         user_message=user_msg,
@@ -75,6 +75,7 @@ def run_deepseek_check() -> dict:
         topic_state=state,
         stop_decision=stop,
         rag_prompt="",
+        policy_action=action,
     )
     return {
         "skipped": False,

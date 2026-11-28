@@ -117,6 +117,37 @@ export interface PatientProfile {
   working_observations: string[];
 }
 
+export type SlotStatus = 'unknown' | 'partial' | 'sufficient';
+export type PolicyAction =
+  | 'crisis_intercept'
+  | 'boundary_refusal'
+  | 'clarify_slot'
+  | 'advance_slot'
+  | 'cbt_grounding'
+  | 'closure_report'
+  | 'already_ended';
+
+export interface EvidenceSlot {
+  name: string;
+  status: SlotStatus;
+  evidence: string[];
+  missing_aspects: string[];
+  turns_spent: number;
+}
+
+export interface GraphTraceStep {
+  node: string;
+  decision: string;
+  detail: string;
+  latency_ms: number;
+}
+
+export interface OutputGuardResult {
+  passed: boolean;
+  action: 'pass' | 'sanitized' | 'replaced';
+  violations: string[];
+}
+
 export interface ConversationTopicState {
   stage: TopicStage;
   warmup_turns: number;
@@ -129,6 +160,8 @@ export interface ConversationTopicState {
   peak_risk: RiskLevel;
   last_turn_risk: RiskLevel;
   patient_profile: PatientProfile;
+  evidence_slots: Record<string, EvidenceSlot>;
+  last_policy_action: PolicyAction | null;
   session_status: SessionStatus;
   stop_reason: StopReason | null;
   closure_summary: string | null;
@@ -157,6 +190,9 @@ export interface RagContext {
 export interface DialogueTechnicalState {
   model_backend: 'deepseek' | 'fallback' | null;
   evaluator_status: 'ok' | 'bypassed' | 'fallback' | 'error';
+  policy_action: PolicyAction | null;
+  graph_trace: GraphTraceStep[];
+  output_guard: OutputGuardResult;
   rag_context: RagContext;
   safety_notice: SafetyNotice | null;
   last_turn_risk: RiskAssessment | null;
