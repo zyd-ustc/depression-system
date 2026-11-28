@@ -95,7 +95,7 @@ class ChatResponse(BaseModel):
     risk: UserRiskView
     topic: UserTopicView
     session_status: SessionStatus = "active"
-    model_backend: Literal["deepseek", "fallback"]
+    model_backend: str
 
 
 class ConversationMessage(BaseModel):
@@ -286,7 +286,7 @@ class RagContext(BaseModel):
 
 
 class DialogueTechnicalState(BaseModel):
-    model_backend: Literal["deepseek", "fallback"] | None = None
+    model_backend: str | None = None
     evaluator_status: Literal["ok", "bypassed", "fallback", "error"] = "bypassed"
     policy_action: PolicyAction | None = None
     graph_trace: list[GraphTraceStep] = Field(default_factory=list)

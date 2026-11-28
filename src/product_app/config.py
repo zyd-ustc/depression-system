@@ -33,7 +33,7 @@ def is_placeholder_api_key(key: str) -> bool:
 class ProductSettings:
     """Environment-backed settings for the dialogue harness product app."""
 
-    APP_NAME = "抑郁症辅助心理对话系统"
+    APP_NAME = "心理对话协助 · 支持性对话与结构化梳理"
     APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
     APP_SECRET = os.getenv("APP_SECRET", "dev-secret-change-in-production")
     TOKEN_EXPIRE_HOURS = int(os.getenv("TOKEN_EXPIRE_HOURS", "168"))
@@ -42,6 +42,17 @@ class ProductSettings:
     ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123456")
 
+    # Pluggable LLM provider settings (deepseek | glm | kimi | gpt | gemini | local | custom)
+    LLM_PROVIDER = os.getenv("LLM_PROVIDER", "").strip().lower()
+    LLM_BASE_URL = (os.getenv("LLM_BASE_URL") or os.getenv("METTO_BASE_URL") or "").strip()
+    LLM_API_KEY = (os.getenv("LLM_API_KEY") or "").strip()
+    LLM_MODEL = os.getenv("LLM_MODEL", "").strip()
+    LLM_EVAL_MODEL = os.getenv("LLM_EVAL_MODEL", "").strip()
+    LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", os.getenv("DEEPSEEK_TIMEOUT_SECONDS", "60")))
+    LLM_DISABLE_THINKING = _env_bool("LLM_DISABLE_THINKING", "0")
+    METTO_GLM_KEY = (os.getenv("METTO_GLM_KEY") or os.getenv("GLM_API_KEY") or "").strip()
+
+    # Legacy DeepSeek aliases preserved for full backward compatibility
     DEEPSEEK_API_KEY = (os.getenv("DEEPSEEK_API_KEY") or os.getenv("METTO_DS_KEY") or "").strip()
     DEEPSEEK_BASE_URL = (
         os.getenv("DEEPSEEK_BASE_URL") or os.getenv("METTO_BASE_URL") or "https://metto-api.com"

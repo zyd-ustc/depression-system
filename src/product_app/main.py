@@ -8,8 +8,8 @@ from fastapi.responses import StreamingResponse
 
 from product_app.config import settings, validate_production_settings
 from product_app.db import get_conn, init_db, row_to_dict, utc_now
-from product_app.deepseek_client import DeepSeekChatClient
 from product_app.graph import build_control_graph
+from product_app.llm_client import DialogueLLMClient
 from product_app.mini_rag import get_mini_rag
 from product_app.output_guard import check_output_policy
 from product_app.risk import route_for_level
@@ -52,7 +52,7 @@ from product_app.security import (
 )
 from product_app.topics import WARMUP_MAX_TURNS, default_topic_state, dump_topic_state, parse_topic_state
 
-model_client = DeepSeekChatClient()
+model_client = DialogueLLMClient()
 control_graph = build_control_graph(model_client)
 
 
@@ -137,6 +137,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "model_configured": model_client.is_available,
+        "model_provider": model_client.provider_name,
         "model_name": model_client.model_name,
         "rag_ready": rag_stats["ready"],
     }

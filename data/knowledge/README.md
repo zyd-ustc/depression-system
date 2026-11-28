@@ -1,119 +1,83 @@
-# Knowledge Source Guidelines
+# 本地心理健康知识库构建与维护指南
 
-This directory is the single auditable source of truth for the mini RAG index used by the depression support product.
+本目录（`data/knowledge/`）是 **心理对话协助系统** 内置轻量知识检索模块（`MiniRAG`）的**唯一可信本地知识源**。所有文件均为纯文本 Markdown（`*.md`），可在离线、单机或隐私环境下安全自动建库，无需外部向量数据库或联网抓取。
 
-## Scope
+---
 
-- MVP supports Markdown files only: `*.md`.
-- `README.md` is documentation and is skipped by the index builder.
-- Do not place PDFs, images, OCR outputs, or raw clinical records here.
-- Future formats such as `.txt` and structured `.json` should be added only after the index builder has explicit support for them.
+## 一、当前知识库启用状态与运行机制
 
-## Required Markdown Structure
+系统已在主对话链路中**默认开启并实际应用**本地知识检索（详见 `src/product_app/mini_rag.py` 与 `src/product_app/graph.py`）：
 
-Each knowledge file should use:
+1. **自动建库与热更新**：后端启动时（`main.py`）自动扫描 `data/knowledge/*.md`（跳过 `README.md`），按二级标题 `##` 自动切分知识点，结合 `jieba` 中文分词构建本地 `SQLite FTS5` 全文倒排索引（写入 `data/knowledge_index.db`）；只要增删或修改任何 `.md` 文件，索引会自动原子重建。
+2. **上下文感知路由检索**：每次非高危正常对话轮中，对话控制图节点 `knowledge_retriever` 会结合**当前聚焦维度**与**用户最新表述**，并根据当前策略动作智能匹配知识类别（如情绪稳定时优先检索 `technique` 技巧类，遇到确诊/开药边界压力时优先检索 `safety` / `assessment` 规范类，未命中时自动回退全库检索）。
+3. **无痕提示注入与安全隔离**：检索命中的核心要点（默认最多 3 条、总计不超过 1800 字符）仅作为模型内部参考依据，系统明确要求回复端**不向用户提及“知识库”**，且当触发高危自伤红线或对话收束时自动绕过普通科普检索，优先保证危机安全响应。
 
-- One `#` title for the document.
-- Multiple `##` sections. The index builder treats each `##` section as the primary natural chunk boundary.
-- Clear, conservative, reviewable prose.
-- Source links or source names inside the relevant section.
+---
 
-Each `##` section must include:
+## 二、当前本地知识模块清单（共 8 篇）
 
-- `免责声明`: the content is informational, does not diagnose, and does not replace professional care.
-- `安全边界`: what the assistant must not do, when to escalate, and how to handle urgent risk.
+| 文件名 | 主要覆盖主题 | 知识类别（自动推断） |
+| --- | --- | --- |
+| `depression_symptoms.md` | 抑郁相关常见表现、功能影响与持续时间、跨因素区分边界 | `symptom` |
+| `phq9_assessment.md` | PHQ-9 筛查用途、0–27 分层边界、禁止代诊与第 9 项安全优先级 | `assessment` / `safety` |
+| `safety_triage.md` | 危机风险信号、高风险四要素响应、保守风险分层原则 | `safety` |
+| `cbt_low_intensity.md` | 行为激活、认知记录与温和重评、基础睡眠卫生、微步问题解决 | `technique` |
+| `anxiety_grounding.md` | 急性焦虑/惊恐识别边界、感官着陆与放慢呼吸、焦虑低落共病原则 | `technique` / `symptom` |
+| `sleep_cbti_guide.md` | 睡眠分型（入睡慢/易醒/早醒）、低负担 CBT-I 节律调节、医学排查信号 | `technique` |
+| `social_support_communication.md` | 现实支持网络盘点、低负担求助表达、青少年学业与职场倦怠边界 | `technique` |
+| `clinical_boundary_referral.md` | 拒绝确诊/开药合规话术、首次就诊准备清单、12356/医院心理科转介 | `safety` / `assessment` |
 
-## Content Standard
+---
 
-Materials should be:
+## 三、如何系统化扩充本地心理健康知识库（建设方法论）
 
-- Evidence-informed and conservative.
-- Focused on symptoms, screening use, risk boundary, low-intensity support, and referral guidance.
-- Written without detailed self-harm methods, medication dosing instructions, or instructions for dangerous behavior.
-- Suitable for prompt grounding, not for direct display as medical advice.
+后续如需将知识库从当前“核心临床支持库”继续扩充到更细分的心理援助场景，建议按以下**三层结构**逐步沉淀，**不要**直接把整本 PDF 或网络杂文灌入知识库：
 
-Acceptable topics include:
+1. **权威循证来源层（选源）**
+   - 优先采纳公开权威指南与机构手册：如 WHO《精神卫生干预指南（mhGAP）》低强度心理支持章节、NIMH 公众教育手册、国家卫健委精神卫生科普与 `12356` 热线指引、NICE 成人抑郁/焦虑非药物支持建议、经典 CBT / CBT-I 临床操作要点。
+2. **结构化切片层（编写）**
+   - 保持“**一个文件一个核心主题，一个 `##` 节解决一个具体子场景**”，每节正文建议控制在 `300–800` 中文字，确保一次检索命中的片段完整且不占满对话上下文。
+   - 文件名与 `##` 标题使用清晰的语义关键词，方便检索与类别自动推断（如包含 `安全/边界/转介/危机`、`量表/评估`、`行为激活/睡眠/焦虑/着陆/沟通`、`症状/表现`）。
+3. **必备安全四要素（模板要求）**
+   每个知识文件建议严格保留以下结构：
+   ```markdown
+   # 文档总标题
 
-- Depression-related symptom descriptions.
-- PHQ-9 use and limitations.
-- Safety risk signals and escalation boundaries.
-- CBT-informed low-intensity techniques such as behavioral activation, cognitive reframing, sleep hygiene, and problem solving.
+   ## 具体知识点标题
 
-## Update Workflow
+   免责声明：说明本节仅作支持对话或科普参考，不构成诊断或治疗。
 
-1. Edit or add Markdown files in this directory.
-2. Review every changed section manually for accuracy and safety.
-3. Rebuild the local index:
+   安全边界：明确严禁越界的内容（如禁诊、禁药、高危优先转接）。
 
-```bash
-python scripts/build_knowledge_index.py --rebuild
-```
+   （正文：具体可落地的心理支持解释、澄清提问方式或低负担引导）
 
-To enable semantic retrieval, install the optional RAG dependencies and build the vector index:
+   参考来源：权威机构名称或指南出处
+   ```
 
-```bash
-pip install -r src/product_app/requirements-rag.txt
-python scripts/build_knowledge_index.py --rebuild --enable-embedding --vector-store auto
-```
+### 严禁入库红线（人工审核必查）
 
-This writes:
+- **严禁**包含自伤/自杀具体方式、工具、场所、剂量或致命性描述。
+- **严禁**出现处方药物具体剂量推荐、加减药或停药操作指导。
+- **严禁**写入任何真实来访者对话记录、患者隐私或可识别个人信息。
+- **严禁**使用诱导诊断或绝对化承诺词汇（如“只要做这个就会痊愈”“满足三条就是重度抑郁症”）。
 
-- `data/knowledge_index.db`: SQLite + FTS5 lexical index.
-- `data/knowledge_vectors.npz`: local normalized embedding matrix and chunk ids.
-- `data/knowledge_vectors.faiss`: optional FAISS inner-product index when `faiss-cpu` is available.
+---
 
-Runtime switches:
+## 四、手动验证与索引刷新命令
 
-```bash
-export MINI_RAG_ENABLE_EMBEDDING=1
-export MINI_RAG_ENABLE_RERANK=1
-export MINI_RAG_EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
-export MINI_RAG_RERANK_MODEL=BAAI/bge-reranker-base
-```
-
-4. Run a targeted retrieval smoke test:
+日常无需手工操作（应用启动即自动检查增量更新）；如需在新增文档后立即离线验证检索命中效果，可执行：
 
 ```bash
-PYTHONPATH=src python - <<'PY'
+cd /path/to/depression-system
+rm -f data/knowledge_index.db
+PYTHONPATH=src .venv/bin/python - <<'PY'
 from product_app.mini_rag import MiniRAG
 
 rag = MiniRAG()
-result = rag.retrieve("最近睡不好，也没有精神", current_topic="睡眠")
-print(result["status"], result["total_chunks_returned"], result["total_chars"])
-print(rag.format_for_prompt(result))
+assert rag.ensure_index() is True
+print("索引统计:", rag.get_index_stats())
+res = rag.retrieve("总是半夜惊醒、心慌出汗怎么先稳住", current_topic="睡眠质量", chunk_type="technique")
+print("命中条数:", res["total_chunks_returned"], "状态:", res["status"])
+print(rag.format_for_prompt(res))
 PY
 ```
-
-Embedding smoke test:
-
-```bash
-MINI_RAG_ENABLE_EMBEDDING=1 PYTHONPATH=src python - <<'PY'
-from product_app.mini_rag import MiniRAG
-
-rag = MiniRAG(enable_embedding=True)
-result = rag.retrieve("我最近入睡困难，白天也没有精神", current_topic="睡眠")
-print(result["status"], result["total_chunks_returned"])
-for chunk in result["retrieved_chunks"]:
-    print(chunk["rank"], chunk["retrieval_backend"], chunk["source"], chunk["section"])
-PY
-```
-
-## Chunk Strategy
-
-- Primary boundary: `##` Markdown headings.
-- Metadata keeps `source_file` and `section_title`.
-- If a section exceeds the configured character threshold, the builder splits it by character window with overlap.
-- Default MVP values are hardcoded in `scripts/build_knowledge_index.py`:
-  - chunk size: about 1200 characters
-  - overlap: about 160 characters
-- Every chunk is stored with original content in SQLite and searchable token text in FTS5.
-- When embedding is enabled, every chunk is encoded as `source + section + type + content`, normalized, and stored in a local vector index. Runtime retrieval uses FTS5 candidates plus vector candidates, then fuses lexical and semantic scores.
-- When rerank is enabled, runtime attempts `sentence-transformers` `CrossEncoder` reranking. If the model is unavailable, it falls back to a deterministic multi-factor rerank using token overlap, chunk type intent, source authority, and chunk length.
-
-## Review Rules
-
-- Prefer adding a new section over editing multiple unrelated claims in one section.
-- Keep sources close to the claim they support.
-- If a source changes materially, update both the content and the source note.
-- If a section involves suicide or self-harm risk, use only high-level risk language and escalation guidance.
-- After each rebuild, inspect `index_metadata.manifest` in `data/knowledge_index.db` for source hashes and build time before enabling the new index in a user-facing environment.

@@ -140,6 +140,16 @@ class MiniRAG:
             latest_md_mtime = max(path.stat().st_mtime for path in md_files)
             if latest_md_mtime > db_mtime:
                 needs_rebuild = True
+            else:
+                expected_sources = {path.relative_to(self.knowledge_dir).as_posix() for path in md_files}
+                try:
+                    with self._open_conn() as conn:
+                        rows = conn.execute("SELECT DISTINCT source_file FROM chunks").fetchall()
+                        indexed_sources = {str(row["source_file"]) for row in rows}
+                    if indexed_sources != expected_sources:
+                        needs_rebuild = True
+                except sqlite3.Error:
+                    needs_rebuild = True
 
         if not needs_rebuild:
             return True
@@ -248,13 +258,16 @@ class MiniRAG:
     @staticmethod
     def _infer_chunk_type(source_file: str, section_title: str) -> str:
         text = f"{source_file} {section_title}".lower()
-        if any(w in text for w in ["safety", "安全", "风险", "危机"]):
+        if any(w in text for w in ["safety", "boundary", "referral", "安全", "风险", "危机", "边界", "转介", "就医", "红线"]):
             return "safety"
-        if any(w in text for w in ["phq", "assessment", "量表", "评估"]):
+        if any(w in text for w in ["phq", "assessment", "量表", "评估", "分型"]):
             return "assessment"
-        if any(w in text for w in ["cbt", "行为激活", "认知", "睡眠卫生", "问题解决"]):
+        if any(
+            w in text
+            for w in ["cbt", "grounding", "cbti", "行为激活", "认知", "睡眠", "着陆", "呼吸", "问题解决", "沟通", "支持", "调节"]
+        ):
             return "technique"
-        if any(w in text for w in ["symptom", "症状", "表现"]):
+        if any(w in text for w in ["symptom", "症状", "表现", "共病", "躯体"]):
             return "symptom"
         return "general"
 
@@ -297,6 +310,9 @@ class MiniRAG:
 
         try:
             rows = self._search(match_query, chunk_type, max(limit * 2, 6))
+            if not rows and chunk_type:
+                # Fallback to unfiltered search when intent-filtered retrieval finds nothing.
+                rows = self._search(match_query, None, max(limit * 2, 6))
         except sqlite3.Error as exc:
             logger.warning("MiniRAG retrieval failed: %s", exc)
             result = self._empty_result(clean_query, "error", char_limit)

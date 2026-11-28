@@ -20,7 +20,8 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from product_app.deepseek_client import DeepSeekChatClient, _strip_json_fences, _strip_thinking_tags  # noqa: E402
+from product_app.llm_client import DialogueLLMClient, _strip_json_fences, _strip_thinking_tags  # noqa: E402
+from product_app.llm_provider import resolve_llm_config  # noqa: E402
 from product_app.graph import build_full_dialogue_graph  # noqa: E402
 from product_app.risk import assess_turn_risk  # noqa: E402
 from product_app.schemas import FinalConsultationProfile, SlotProfileAssessment  # noqa: E402
@@ -212,6 +213,7 @@ async def _baseline_extract_profile(
 @solver
 def multiturn_harness_solver(
     *,
+    provider: str = "",
     base_url: str = "",
     api_key_env: str = "METTO_API_KEY",
     model_name: str = "deepseek-v4.1-flash",
@@ -222,14 +224,24 @@ def multiturn_harness_solver(
     """Autonomous multi-turn consultation solver under AgentMental-upgraded LangGraph Harness."""
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:  # noqa: ARG001
-        resolved_key = os.getenv(api_key_env) or os.getenv("DEEPSEEK_API_KEY") or os.getenv("METTO_DS_KEY") or "local-dummy"
-        resolved_base = base_url or os.getenv("METTO_BASE_URL") or os.getenv("DEEPSEEK_BASE_URL") or "https://metto-api.com/v1"
+        explicit_env_key = os.getenv(api_key_env, "").strip()
+        cfg = resolve_llm_config(
+            provider=provider or None,
+            api_key=explicit_env_key or None,
+            base_url=base_url or None,
+            model_name=model_name or None,
+            eval_model_name=model_name or None,
+            timeout=120.0,
+            disable_thinking=disable_thinking,
+        )
+        resolved_key = cfg.api_key or "local-dummy"
 
-        client = DeepSeekChatClient(
+        client = DialogueLLMClient(
+            provider=cfg.provider,
             api_key=resolved_key,
-            base_url=resolved_base,
-            model_name=model_name,
-            eval_model_name=model_name,
+            base_url=cfg.base_url,
+            model_name=cfg.model_name,
+            eval_model_name=cfg.eval_model_name,
             timeout=120.0,
             disable_thinking=disable_thinking,
         )

@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from product_app.deepseek_client import DeepSeekChatClient
+from product_app.llm_client import DialogueLLMClient
 from product_app.output_guard import check_output_policy
 from product_app.risk import assess_turn_risk, detect_boundary_pressure, merge_risk
 from product_app.safety_notice import build_safety_notice
@@ -78,7 +78,7 @@ def _append_trace(state: DialogueGraphState, node: str, decision: str, detail: s
     return trace
 
 
-def build_control_graph(client: DeepSeekChatClient):
+def build_control_graph(client: DialogueLLMClient):
     """Build the LangGraph neuro-symbolic clinical control plane."""
 
     def input_safety_guard(state: DialogueGraphState) -> DialogueGraphState:
@@ -199,6 +199,7 @@ def build_control_graph(client: DeepSeekChatClient):
             risk=state["risk"],
             next_topic_focus=state["next_topic_focus"],
             stop_decision=state["stop_decision"],
+            policy_action=state["policy_action"],
         )
         decision = f"status={rag_context.status}, chunks={rag_context.total_chunks_returned}"
         return {
@@ -230,7 +231,7 @@ def build_control_graph(client: DeepSeekChatClient):
     return builder.compile()
 
 
-def build_full_dialogue_graph(client: DeepSeekChatClient):
+def build_full_dialogue_graph(client: DialogueLLMClient):
     """Build end-to-end LangGraph including Responder and Output Policy Guard."""
     control = build_control_graph(client)
 

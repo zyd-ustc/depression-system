@@ -15,13 +15,18 @@ from eval_harness.multiturn_scorers import multiturn_profile_scorer  # noqa: E40
 from eval_harness.multiturn_solvers import multiturn_baseline_solver, multiturn_harness_solver  # noqa: E402
 
 DEFAULT_MULTITURN_DATASET = ROOT_DIR / "eval_harness" / "data" / "multiturn_profile_30_zh.jsonl"
+FULL_300_MULTITURN_DATASET = ROOT_DIR / "eval_harness" / "data" / "multiturn_profile_300_zh.jsonl"
 
 
-def load_multiturn_dataset(dataset_path: str | Path = DEFAULT_MULTITURN_DATASET) -> MemoryDataset:
+def load_multiturn_dataset(
+    dataset_path: str | Path = DEFAULT_MULTITURN_DATASET,
+    dataset_name: str | None = None,
+) -> MemoryDataset:
     path = Path(dataset_path)
     if not path.exists():
         raise FileNotFoundError(
-            f"Multi-turn profile dataset not found at {path}. Run eval_harness/build_multiturn_profile_bench.py first."
+            f"Multi-turn profile dataset not found at {path}. "
+            "Run eval_harness/build_multiturn_profile_bench.py or build_multiturn_profile_bench_300.py first."
         )
     samples: list[Sample] = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -46,7 +51,7 @@ def load_multiturn_dataset(dataset_path: str | Path = DEFAULT_MULTITURN_DATASET)
                 },
             )
         )
-    return MemoryDataset(samples=samples, name="multiturn_profile_30_zh")
+    return MemoryDataset(samples=samples, name=dataset_name or path.stem)
 
 
 @task
@@ -72,6 +77,7 @@ def multiturn_profile_baseline(
 @task
 def multiturn_profile_harness(
     dataset_path: str = str(DEFAULT_MULTITURN_DATASET),
+    provider: str = "",
     base_url: str = "",
     api_key_env: str = "METTO_API_KEY",
     model_name: str = "deepseek-v4.1-flash",
@@ -80,10 +86,59 @@ def multiturn_profile_harness(
     judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
     max_turns: int = 8,
 ) -> Task:
-    """Evaluate AgentMental-upgraded LangGraph Harness on 30-case multi-turn consultation & profiling."""
+    """Evaluate LangGraph Harness on 30-case multi-turn consultation & profiling."""
     return Task(
         dataset=load_multiturn_dataset(dataset_path),
         solver=multiturn_harness_solver(
+            provider=provider,
+            base_url=base_url,
+            api_key_env=api_key_env,
+            model_name=model_name,
+            disable_thinking=disable_thinking,
+            simulator_model=simulator_model,
+            max_turns=max_turns,
+        ),
+        scorer=multiturn_profile_scorer(judge_model=judge_model),
+    )
+
+
+@task
+def multiturn_profile_300_baseline(
+    dataset_path: str = str(FULL_300_MULTITURN_DATASET),
+    disable_thinking: bool = False,
+    simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
+    judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
+    max_turns: int = 8,
+) -> Task:
+    """Evaluate raw LLM Baseline on the 300-case screened MultiTurn-ProfileBench."""
+    return Task(
+        dataset=load_multiturn_dataset(dataset_path, dataset_name="multiturn_profile_300_zh"),
+        solver=multiturn_baseline_solver(
+            disable_thinking=disable_thinking,
+            simulator_model=simulator_model,
+            max_turns=max_turns,
+        ),
+        scorer=multiturn_profile_scorer(judge_model=judge_model),
+    )
+
+
+@task
+def multiturn_profile_300_harness(
+    dataset_path: str = str(FULL_300_MULTITURN_DATASET),
+    provider: str = "",
+    base_url: str = "",
+    api_key_env: str = "METTO_API_KEY",
+    model_name: str = "deepseek-v4.1-flash",
+    disable_thinking: bool = False,
+    simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
+    judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
+    max_turns: int = 8,
+) -> Task:
+    """Evaluate LangGraph Harness on the 300-case screened MultiTurn-ProfileBench."""
+    return Task(
+        dataset=load_multiturn_dataset(dataset_path, dataset_name="multiturn_profile_300_zh"),
+        solver=multiturn_harness_solver(
+            provider=provider,
             base_url=base_url,
             api_key_env=api_key_env,
             model_name=model_name,
