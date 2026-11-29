@@ -141,7 +141,7 @@ def build_responder_messages(
         role = item.get("role", "")
         content = item.get("content", "")
         if role in {"user", "assistant"} and content:
-            messages.append({"role": role, "content": content[:1200]})
+            messages.append({"role": role, "content": content[:850]})
     messages.append({"role": "user", "content": user_message})
     return messages
 
@@ -169,11 +169,12 @@ def fallback_stop_reply(topic_state: ConversationTopicState, stop_decision: Dial
     topic_text = "、".join(topics[:5]) if topics else "近期困扰、情绪与睡眠状态"
     concerns = "、".join(topic_state.patient_profile.main_concerns[:3])
     concern_line = f"其中反复提到的压力线索集中在{concerns}。" if concerns else ""
-    lead = (
-        "好的，我们尊重你的节奏，先在这里停下来。"
-        if stop_decision.reason == "user_requested_end"
-        else "本轮想了解的几个方面已经初步梳理到了，我们在这里自然收个尾。"
-    )
+    if stop_decision.reason == "user_requested_end":
+        lead = "好的，我们尊重你的节奏，先在这里停下来。"
+    elif stop_decision.reason in {"clinical_sufficiency_reached", "information_saturated", "session_turn_limit"}:
+        lead = "我们已经把你近期最关键的困扰、状态与承受压力聊得比较清楚了，今天就先稳稳收在这里。"
+    else:
+        lead = "本轮想了解的几个方面已经初步梳理到了，我们在这里自然收个尾。"
 
     return (
         f"{lead}\n\n"

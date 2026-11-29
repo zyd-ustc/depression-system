@@ -21,7 +21,7 @@ flowchart LR
     G2 --> O["SSE 流式回复 + 收束状态梳理小结"]
 ```
 
-- **可控多轮支持对话**：围绕`核心困扰场景`、`情绪与低落`、`兴趣与动力`、`睡眠质量`、`精力与注意力`、`自我评价与压力`、`焦虑与躯体反应`、`人际与现实支持`八个维度渐进梳理，每轮聚焦单一核心问题，避免机械连环追问与信息遗忘。
+- **可控多轮支持对话**：围绕`核心困扰场景`、`情绪与低落`、`兴趣与动力`、`睡眠质量`、`精力与注意力`、`自我评价与压力`、`焦虑与躯体反应`、`人际与现实支持`八个维度渐进梳理，每轮聚焦单一核心问题；具备**临床充分度达标、信息饱和及柔性会谈上限**自主收束机制，高危状态下永不误关闭。
 - **双层安全防护与边界坚守**：规则层毫秒级拦截自伤表达（支持“我没有想自杀”等否定保护），语义层识别隐喻告别与确诊/开药越界诱导，回复前由输出守卫二次把关；高危场景下展示分级安全卡片与求助热线。
 - **内置本地知识库（MiniRAG）**：默认开启且已接入主对话链路，基于 `SQLite FTS5 + jieba` 对 `data/knowledge/*.md`（8 篇循证心理支持文档）自动建库并按当前话题与策略动作智能检索，详见 [data/knowledge/README.md](data/knowledge/README.md)。
 - **无缝多模型切换**：通过统一适配层（`src/product_app/llm_provider.py`），一条环境变量即可在 `DeepSeek-V4.1-Flash`、`GLM-5.3-Flash`（Metto `97-GLM`）及本地 `vLLM` / `Qwen3` 之间切换。
@@ -44,7 +44,7 @@ cp .env.example .env
 
 | 接入模式 | 关键环境变量 | 默认模型 | 说明 |
 | --- | --- | --- | --- |
-| **GLM-5.3-Flash** | `LLM_PROVIDER=glm`<br>`METTO_BASE_URL=https://metto-api.com`<br>`METTO_GLM_KEY=<你的密钥>` | `glm-5.3-flash` | 对应 Metto `97-GLM` 分组，可按需设 `LLM_DISABLE_THINKING=0/1` |
+| **GLM-5.3-Flash** | `LLM_PROVIDER=glm`<br>`METTO_BASE_URL=https://metto-api.com`<br>`METTO_GLM_KEY=<你的密钥>` | `glm-5.3-flash` | 对应 Metto `97-GLM` 分组，默认以 `reasoning_effort="low"` 关闭长思考提速并防 JSON 截断（可设 `LLM_DISABLE_THINKING=0` 开启） |
 | **DeepSeek-V4.1-Flash** | `LLM_PROVIDER=deepseek`<br>`METTO_BASE_URL=https://metto-api.com`<br>`METTO_DS_KEY=<你的密钥>` | `deepseek-v4.1-flash` | 默认配置，兼容历史 `DEEPSEEK_*` 变量 |
 | **本地开源推理服务** | `LLM_PROVIDER=local`<br>`LLM_BASE_URL=http://127.0.0.1:8001/v1`<br>`LLM_MODEL=qwen3-8b` | `qwen3-8b` | 对接本地 `vLLM` / `SGLang` / `Ollama`，默认关闭思考标签冗余 |
 
@@ -130,9 +130,11 @@ export METTO_BASE_URL="https://metto-api.com/v1"
 # 2. 运行 300 题高质量多轮画像基准（需先构建数据）
 .venv/bin/inspect eval eval_harness/multiturn_tasks.py@multiturn_profile_300_harness --model openai-api/metto/deepseek-v4.1-flash --log-dir eval_harness/logs/multiturn_300
 
-# 3. 使用 GLM-5.3-Flash 评测示例
-export METTO_API_KEY="$METTO_GLM_KEY"
-.venv/bin/inspect eval eval_harness/multiturn_tasks.py@multiturn_profile_harness -T provider=glm -T model_name=glm-5.3-flash -T api_key_env=METTO_GLM_KEY --model openai-api/metto/glm-5.3-flash --log-dir eval_harness/logs/multiturn
+# 3. 使用 GLM-5.3-Flash 非思考模式评测示例（支持最高 16 轮自主收束）
+export METTO_API_KEY="$METTO_DS_KEY"
+export METTOGLM_API_KEY="$METTO_GLM_KEY"
+export METTOGLM_BASE_URL="https://metto-api.com/v1"
+.venv/bin/inspect eval eval_harness/multiturn_tasks.py@multiturn_profile_300_harness -T provider=glm -T model_name=glm-5.3-flash -T api_key_env=METTO_GLM_KEY -T disable_thinking=true --model openai-api/mettoglm/glm-5.3-flash --log-dir eval_harness/logs/multiturn_300
 
 # 4. 浏览器可视化回放对话轨迹
 .venv/bin/inspect view --log-dir eval_harness/logs

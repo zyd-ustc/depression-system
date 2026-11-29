@@ -230,6 +230,14 @@ def advance_topic_state(
     stop_decision: DialogueStopDecision | None = None,
 ) -> tuple[ConversationTopicState, PolicyAction, NextTopicFocus]:
     state = previous_state.model_copy(deep=True)
+    prev_slot_sig = _slot_progress_signature(state)
+    prev_profile_count = (
+        len(state.patient_profile.main_concerns)
+        + len(state.patient_profile.functional_impacts)
+        + len(state.patient_profile.support_context)
+    )
+
+    state.total_user_turns += 1
     state.last_turn_risk = risk.level
     state.peak_risk = max_risk_level(state.peak_risk, risk.level)
 
@@ -241,13 +249,29 @@ def advance_topic_state(
         state.patient_profile = _merge_profile(state.patient_profile, evaluator)
 
     update_evidence_slots(state, user_message, evaluator)
-    turn_id = state.warmup_turns + len(state.covered_topics) + 1
+    turn_id = max(state.total_user_turns, state.warmup_turns + len(state.covered_topics) + 1)
     record_turn_stm(state, turn_id=turn_id, user_message=user_message, evaluator=evaluator)
     _update_topic_coverage(state, evaluator)
     for covered_name in state.covered_topics:
         covered_slot = state.evidence_slots.get(covered_name)
         if covered_slot and not covered_slot.ltm_summary:
             promote_slot_to_ltm(covered_slot)
+
+    new_slot_sig = _slot_progress_signature(state)
+    new_profile_count = (
+        len(state.patient_profile.main_concerns)
+        + len(state.patient_profile.functional_impacts)
+        + len(state.patient_profile.support_context)
+    )
+    gained_info = (
+        new_slot_sig != prev_slot_sig
+        or new_profile_count > prev_profile_count
+        or bool(evaluator and evaluator.current_topic_addressed)
+        or risk.level != "low"
+        or boundary_pressure != "none"
+        or state.total_user_turns <= 1
+    )
+    state.stagnant_turns = 0 if gained_info else (state.stagnant_turns + 1)
 
     if risk.level == "high":
         state.consecutive_crisis_turns += 1
@@ -398,6 +422,14 @@ def _merge_profile(profile: PatientProfile, evaluator: EvaluatorOutput) -> Patie
         functional_impacts=_merge_unique(profile.functional_impacts, evaluator.functional_impacts)[-8:],
         support_context=_merge_unique(profile.support_context, evaluator.support_context)[-8:],
         working_observations=_merge_unique(profile.working_observations, evaluator.working_observations)[-8:],
+    )
+
+
+def _slot_progress_signature(state: ConversationTopicState) -> tuple:
+    slots = state.evidence_slots or {}
+    return (
+        tuple(sorted((k, s.status, len(s.evidence)) for k, s in slots.items())),
+        len(state.observed_topics),
     )
 
 

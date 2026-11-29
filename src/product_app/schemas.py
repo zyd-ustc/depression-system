@@ -12,6 +12,9 @@ StopReason = Literal[
     "continue",
     "user_requested_end",
     "planned_topics_covered",
+    "clinical_sufficiency_reached",
+    "information_saturated",
+    "session_turn_limit",
     "admin_forced_end",
     "already_ended",
 ]
@@ -255,6 +258,8 @@ class ConversationTopicState(BaseModel):
     closure_summary: str | None = None
     final_profile: FinalConsultationProfile | None = None
     last_conflict: str = ""
+    total_user_turns: int = 0
+    stagnant_turns: int = 0
 
 
 class DialogueStopDecision(BaseModel):

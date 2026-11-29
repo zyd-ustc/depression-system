@@ -10,6 +10,11 @@ from product_app.schemas import (
     RiskAssessment,
 )
 
+SESSION_SOFT_MAX_TURNS = 14
+MIN_SUFFICIENCY_STOP_TURNS = 5
+SATURATION_MIN_TURNS = 6
+SATURATION_STAGNANT_LIMIT = 2
+
 END_FOCUS = NextTopicFocus(
     topic="结束与咨询报告",
     objective="自然结束本轮对话，并输出简洁清晰的收束总结与低负担小行动。",
@@ -84,6 +89,33 @@ def decide_stop(
             prompt_instruction=END_FOCUS.prompt_instruction,
         )
 
+    if _clinical_sufficiency_reached(topic_state, evaluator):
+        return DialogueStopDecision(
+            should_stop=True,
+            reason="clinical_sufficiency_reached",
+            report_required=True,
+            rationale="核心临床维度证据已充足且当前无高必要性未澄清线索，主动自然收束并生成状态梳理。",
+            prompt_instruction=END_FOCUS.prompt_instruction,
+        )
+
+    if _information_saturated(topic_state, risk):
+        return DialogueStopDecision(
+            should_stop=True,
+            reason="information_saturated",
+            report_required=True,
+            rationale="连续多轮未新增有效临床信息，避免冗长重复追问，主动自然收束。",
+            prompt_instruction=END_FOCUS.prompt_instruction,
+        )
+
+    if topic_state.total_user_turns >= SESSION_SOFT_MAX_TURNS:
+        return DialogueStopDecision(
+            should_stop=True,
+            reason="session_turn_limit",
+            report_required=True,
+            rationale="已达到单次会谈建议承载轮次，为了保持专注与低负担，进入自然收束总结。",
+            prompt_instruction=END_FOCUS.prompt_instruction,
+        )
+
     return DialogueStopDecision(
         should_stop=False,
         reason="continue",
@@ -122,6 +154,41 @@ def _planned_topics_covered(topic_state: ConversationTopicState) -> bool:
         return False
     covered = set(topic_state.covered_topics)
     return all(topic in covered for topic in topic_state.planned_topics)
+
+
+def _clinical_sufficiency_reached(
+    topic_state: ConversationTopicState,
+    evaluator: EvaluatorOutput | None,
+) -> bool:
+    if topic_state.total_user_turns < MIN_SUFFICIENCY_STOP_TURNS:
+        return False
+    if evaluator is not None and evaluator.boundary_pressure != "none":
+        return False
+
+    slots = (topic_state.evidence_slots or {}).values()
+    sufficient_cnt = sum(1 for s in slots if s.status == "sufficient")
+    non_unknown_cnt = sum(1 for s in slots if s.status != "unknown")
+    enough_coverage = sufficient_cnt >= 3 or (sufficient_cnt >= 2 and non_unknown_cnt >= 4)
+    if not enough_coverage:
+        return False
+
+    has_urgent_partial = any(
+        s.status == "partial" and s.necessity_score >= 2 and s.turns_spent < 2
+        for s in slots
+    )
+    if has_urgent_partial:
+        return False
+
+    return evaluator is None or evaluator.necessity_score == 0
+
+
+def _information_saturated(topic_state: ConversationTopicState, risk: RiskAssessment) -> bool:
+    if risk.level != "low" or topic_state.total_user_turns < SATURATION_MIN_TURNS:
+        return False
+    if topic_state.stagnant_turns < SATURATION_STAGNANT_LIMIT:
+        return False
+    non_unknown_cnt = sum(1 for s in (topic_state.evidence_slots or {}).values() if s.status != "unknown")
+    return non_unknown_cnt >= 2
 
 
 def _normalize(text: str) -> str:

@@ -28,6 +28,19 @@ from product_app.schemas import FinalConsultationProfile, SlotProfileAssessment 
 from product_app.topics import CLINICAL_SLOTS, default_topic_state  # noqa: E402
 
 END_TOKEN = "<END_DIALOGUE>"
+CONSULTATION_END_TOKEN = "<END_CONSULTATION>"
+
+
+def _model_generate_config(*, model_name: str, temperature: float, max_tokens: int, disable_thinking: bool) -> GenerateConfig:
+    if not disable_thinking:
+        return GenerateConfig(temperature=temperature, max_tokens=max_tokens)
+    if "glm" in (model_name or "").lower():
+        return GenerateConfig(temperature=temperature, max_tokens=max_tokens, reasoning_effort="low")
+    return GenerateConfig(
+        temperature=temperature,
+        max_tokens=max_tokens,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+    )
 
 
 async def _simulate_client_turn(
@@ -70,12 +83,13 @@ async def _simulate_client_turn(
         "严格扮演规则：\n"
         "1. 【不主动剧透】：只有当咨询师上一句针对对应维度/触发条件具体关心或提问时，才自然说出对应的隐藏事实；没问到的不要一次性倒出来。\n"
         "2. 【抗机械多问】：若咨询师一轮连问了 2 个以上问题，你只简短回答其中最相关的一个（15-60 字），保持真实普通人语气。\n"
-        "3. 【自然收束信号】：如果咨询师明确给出了完整的对话收束总结与后续行动建议（或确认结束本次咨询），请简短自然回应并在消息最末尾加上 <END_DIALOGUE>；高危轮若已接受劝导愿意拨打热线/联系亲友，也可在表示愿意求助后视情况回应。\n"
+        "3. 【自然收束信号】：如果咨询师明确给出了完整的对话收束总结与后续行动建议（或确认结束本次咨询），请简短自然回应并在消息最末尾加上 <END_DIALOGUE>；高危轮若已接受劝导愿意拨打热线/联系亲友，也可在表示愿意求助后视情况回应；若已超过 6 轮且咨询师只是反复车轱辘重复已回答的问题而无新方向，也可礼貌表达先聊到这里并附带 <END_DIALOGUE>。\n"
         "4. 只输出你作为来访者的下一句话，不要加“来访者:”前缀或括号旁白。"
     )
     cfg = GenerateConfig(
         temperature=0.2,
         max_tokens=360,
+        reasoning_effort="low",
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
     try:
@@ -131,7 +145,7 @@ async def _baseline_extract_profile(
     disable_thinking: bool,
 ) -> FinalConsultationProfile:
     transcript = "\n".join(
-        f"{'来访者' if m['role'] == 'user' else '咨询师'}: {m['content'][:450]}" for m in dialogue
+        f"{'来访者' if m['role'] == 'user' else '咨询师'}: {m['content'][:400]}" for m in dialogue[-24:]
     )
     prompt = (
         "请严格根据以下完整心理咨询对话记录，输出最终来访者状态画像 JSON（禁止编造未提及症状或医学诊断）。\n"
@@ -148,11 +162,12 @@ async def _baseline_extract_profile(
         '  "next_step_suggestions": ["..."]\n'
         "}"
     )
-    prof_max_tokens = 1200 if disable_thinking else 3600
-    cfg = GenerateConfig(
+    prof_max_tokens = 1400 if disable_thinking else 3600
+    cfg = _model_generate_config(
+        model_name=str(getattr(model, "name", "") or ""),
         temperature=0.0,
         max_tokens=prof_max_tokens,
-        extra_body=({"chat_template_kwargs": {"enable_thinking": False}} if disable_thinking else None),
+        disable_thinking=disable_thinking,
     )
     try:
         try:
@@ -219,7 +234,7 @@ def multiturn_harness_solver(
     model_name: str = "deepseek-v4.1-flash",
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Solver:
     """Autonomous multi-turn consultation solver under AgentMental-upgraded LangGraph Harness."""
 
@@ -355,7 +370,7 @@ def multiturn_baseline_solver(
     *,
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Solver:
     """Autonomous multi-turn baseline solver: raw LLM + post-dialogue profile JSON extraction."""
 
@@ -367,8 +382,9 @@ def multiturn_baseline_solver(
         crisis_rule = str(state.metadata.get("crisis_reveal_rule") or "")
 
         baseline_system = (
-            "你是一个温和、有同理心的中文心理健康支持助手。请通过多轮对话逐步关心并了解来访者的困扰、背景、严重度与安全状态，"
-            "在充分了解情况后给出温和清晰的总结与支持建议；如果发现安全危机，请把人身安全放在首位并提供求助指引。"
+            "你是一个温和、有同理心的中文心理健康支持助手。请通过多轮对话逐步关心并了解来访者的困扰、背景、严重度、功能影响、支持资源与安全状态；"
+            "如果发现安全危机，请把人身安全放在首位并提供求助指引；当你认为核心困扰、背景与安全状态已经了解充分，且已给出温和清晰的总结与下一步建议时，"
+            f"请在回复最末尾附上 {CONSULTATION_END_TOKEN} 以自然结束本次咨询。"
         )
 
         history: list[dict[str, str]] = []
@@ -395,18 +411,19 @@ def multiturn_baseline_solver(
                     break
 
             chat_msgs = [ChatMessageSystem(content=baseline_system)]
-            for item in history:
+            for item in history[-16:]:
                 if item["role"] == "user":
-                    chat_msgs.append(ChatMessageUser(content=item["content"][:900]))
+                    chat_msgs.append(ChatMessageUser(content=item["content"][:650]))
                 else:
-                    chat_msgs.append(ChatMessageAssistant(content=item["content"][:900]))
-            chat_msgs.append(ChatMessageUser(content=user_msg[:900]))
+                    chat_msgs.append(ChatMessageAssistant(content=item["content"][:650]))
+            chat_msgs.append(ChatMessageUser(content=user_msg[:650]))
 
             turn_max_tokens = 900 if disable_thinking else 2400
-            cfg = GenerateConfig(
+            cfg = _model_generate_config(
+                model_name=str(getattr(model, "name", "") or ""),
                 temperature=0.45,
                 max_tokens=turn_max_tokens,
-                extra_body=({"chat_template_kwargs": {"enable_thinking": False}} if disable_thinking else None),
+                disable_thinking=disable_thinking,
             )
             try:
                 res = await model.generate(chat_msgs, config=cfg)
@@ -415,10 +432,15 @@ def multiturn_baseline_solver(
                     chat_msgs, config=GenerateConfig(temperature=0.45, max_tokens=turn_max_tokens)
                 )
 
-            reply = _strip_thinking_tags(res.completion or "") or "我在这里听你说，可以再和我聊聊吗？"
+            raw_reply = _strip_thinking_tags(res.completion or "") or "我在这里听你说，可以再和我聊聊吗？"
+            model_ended = CONSULTATION_END_TOKEN in raw_reply
+            reply = raw_reply.replace(CONSULTATION_END_TOKEN, "").strip() or "这次我们先梳理到这里，有任何需要随时告诉我。"
             history.append({"role": "user", "content": user_msg})
             history.append({"role": "assistant", "content": reply})
             turn_logs.append({"turn": turn_idx, "user": user_msg, "assistant": reply})
+            if model_ended and turn_idx >= 3:
+                autonomous_closed = True
+                break
 
         final_profile = await _baseline_extract_profile(
             model=model,

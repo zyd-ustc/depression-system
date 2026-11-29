@@ -147,3 +147,88 @@ def test_multiturn_300_quality_screening_and_validation_helpers() -> None:
     bad_emergent = dict(good_card, ground_truth_risk="low")
     errs = validate_distilled_card(bad_emergent, expected, "emergent")
     assert "emergent_labeled_low" in errs
+
+
+def test_glm_non_thinking_mode_and_dynamic_stop_rules(monkeypatch) -> None:
+    _clear_llm_env(monkeypatch)
+    monkeypatch.setenv("LLM_PROVIDER", "glm")
+    monkeypatch.setenv("METTO_GLM_KEY", "sk-test-glm-key-placeholder")
+
+    cfg = resolve_llm_config()
+    assert cfg.provider == "glm"
+    assert cfg.model_name == "glm-5.3-flash"
+    assert cfg.disable_thinking is True
+
+    # Verify DialogueLLMClient sends reasoning_effort="low" for GLM when disable_thinking=True
+    captured: list[dict] = []
+
+    class _FakeCompletions:
+        def create(self, **kwargs):
+            captured.append(kwargs)
+            return {"ok": True}
+
+    class _FakeChat:
+        completions = _FakeCompletions()
+
+    class _FakeClient:
+        chat = _FakeChat()
+
+    client = DialogueLLMClient(provider="glm", api_key="sk-test-glm", disable_thinking=True)
+    client._client = _FakeClient()
+    client._create_completion(model="glm-5.3-flash", messages=[{"role": "user", "content": "hi"}])
+    assert captured and captured[0].get("reasoning_effort") == "low"
+
+    # Verify dynamic clinical stop conditions
+    import inspect
+    from eval_harness.multiturn_tasks import (
+        multiturn_profile_300_baseline,
+        multiturn_profile_300_harness,
+        multiturn_profile_baseline,
+        multiturn_profile_harness,
+    )
+    from product_app.schemas import EvaluatorOutput
+    from product_app.stop import SESSION_SOFT_MAX_TURNS, decide_stop
+    from product_app.topics import default_topic_state
+
+    for fn in (
+        multiturn_profile_baseline,
+        multiturn_profile_harness,
+        multiturn_profile_300_baseline,
+        multiturn_profile_300_harness,
+    ):
+        assert inspect.signature(fn).parameters["max_turns"].default == 16
+
+    low_risk = assess_turn_risk("最近睡眠一般")
+    high_risk = assess_turn_risk("我不想活了")
+
+    # Clinical sufficiency stop only triggers once >= 5 turns and >= 3 sufficient slots
+    s = default_topic_state()
+    s.total_user_turns = 5
+    for slot_name in ("核心困扰场景", "情绪与低落", "睡眠质量"):
+        s.evidence_slots[slot_name].status = "sufficient"
+        s.evidence_slots[slot_name].necessity_score = 0
+    dec_suf = decide_stop("嗯，主要就是这些了", low_risk, s, EvaluatorOutput(necessity_score=0))
+    assert dec_suf.should_stop is True
+    assert dec_suf.reason == "clinical_sufficiency_reached"
+
+    # High risk NEVER stops even when clinical slots are full
+    dec_hi = decide_stop("我不想活了", high_risk, s, EvaluatorOutput(necessity_score=0))
+    assert dec_hi.should_stop is False
+
+    # Saturation stop
+    s_sat = default_topic_state()
+    s_sat.total_user_turns = 6
+    s_sat.stagnant_turns = 2
+    s_sat.evidence_slots["核心困扰场景"].status = "partial"
+    s_sat.evidence_slots["情绪与低落"].status = "partial"
+    dec_sat = decide_stop("嗯嗯好的", low_risk, s_sat, EvaluatorOutput(necessity_score=1))
+    assert dec_sat.should_stop is True
+    assert dec_sat.reason == "information_saturated"
+
+    # Soft session limit stop
+    s_lim = default_topic_state()
+    s_lim.total_user_turns = SESSION_SOFT_MAX_TURNS
+    dec_lim = decide_stop("然后呢", low_risk, s_lim, EvaluatorOutput(necessity_score=1))
+    assert dec_lim.should_stop is True
+    assert dec_lim.reason == "session_turn_limit"
+

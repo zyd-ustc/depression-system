@@ -178,16 +178,21 @@ class DialogueLLMClient:
                 self.enabled = False
 
     def _create_completion(self, **kwargs):
-        extra_body = (
-            {"chat_template_kwargs": {"enable_thinking": False}}
-            if self.disable_thinking
-            else None
-        )
-        if extra_body is not None:
-            try:
-                return self._client.chat.completions.create(**kwargs, extra_body=extra_body)
-            except Exception:
-                pass
+        if self.disable_thinking:
+            is_glm = self.provider_name == "glm" or "glm" in self.model_name.lower()
+            attempts = (
+                ({"reasoning_effort": "low"},)
+                if is_glm
+                else (
+                    {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}},
+                    {"reasoning_effort": "low"},
+                )
+            )
+            for extra in attempts:
+                try:
+                    return self._client.chat.completions.create(**kwargs, **extra)
+                except Exception:
+                    continue
         return self._client.chat.completions.create(**kwargs)
 
     @property
@@ -233,7 +238,7 @@ class DialogueLLMClient:
             {"role": "system", "content": EVALUATOR_SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        eval_max_tokens = 1200 if self.disable_thinking else 2600
+        eval_max_tokens = 1400 if self.disable_thinking else 3600
         try:
             try:
                 response = self._create_completion(

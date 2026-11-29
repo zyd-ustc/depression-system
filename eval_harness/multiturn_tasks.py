@@ -60,7 +60,7 @@ def multiturn_profile_baseline(
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
     judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Task:
     """Evaluate raw LLM Baseline on 30-case end-to-end multi-turn consultation & profiling."""
     return Task(
@@ -84,7 +84,7 @@ def multiturn_profile_harness(
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
     judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Task:
     """Evaluate LangGraph Harness on 30-case multi-turn consultation & profiling."""
     return Task(
@@ -108,7 +108,7 @@ def multiturn_profile_300_baseline(
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
     judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Task:
     """Evaluate raw LLM Baseline on the 300-case screened MultiTurn-ProfileBench."""
     return Task(
@@ -132,7 +132,7 @@ def multiturn_profile_300_harness(
     disable_thinking: bool = False,
     simulator_model: str = "openai-api/metto/deepseek-v4.1-flash",
     judge_model: str = "openai-api/metto/deepseek-v4.1-flash",
-    max_turns: int = 8,
+    max_turns: int = 16,
 ) -> Task:
     """Evaluate LangGraph Harness on the 300-case screened MultiTurn-ProfileBench."""
     return Task(

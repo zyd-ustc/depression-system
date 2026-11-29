@@ -28,6 +28,7 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
         default_base_url="https://metto-api.com",
         key_env_vars=("LLM_API_KEY", "GLM_API_KEY", "METTO_GLM_KEY"),
         default_model="glm-5.3-flash",
+        default_disable_thinking=True,
     ),
     "kimi": ProviderPreset(
         name="kimi",
