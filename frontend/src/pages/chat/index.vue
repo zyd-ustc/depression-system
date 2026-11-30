@@ -25,9 +25,9 @@ const messageListRef = ref<HTMLElement | null>(null);
 const senderRef = ref<{ setValue: (text: string) => void } | null>(null);
 
 const starterPrompts = [
-  '最近总是睡不好，脑子停不下来',
-  '白天提不起劲，什么都不想做',
-  '想聊聊和家人之间的关系',
+  '最近睡不好',
+  '白天提不起劲',
+  '聊聊家人关系',
 ];
 
 function useStarterPrompt(text: string) {
@@ -176,7 +176,7 @@ function formatTime(value?: string) {
 
       <div class="conversation-title">
         <span class="current-session-label">{{ chatStore.conversationTitle }}</span>
-        <span>{{ turnCount }} 轮对话 · {{ sessionEnded ? '已收束' : '进行中' }}</span>
+        <span>{{ turnCount }} 轮 {{ sessionEnded ? '已收束' : '进行中' }}</span>
       </div>
 
       <nav class="top-nav" aria-label="主导航">
@@ -217,8 +217,7 @@ function formatTime(value?: string) {
       <section class="conversation" aria-labelledby="conversation-title" :aria-busy="chatStore.loading">
         <header class="conversation-head">
           <div>
-            <h1 id="conversation-title">心理支持对话</h1>
-            <p>支持性沟通与结构化梳理，不替代线下专业诊疗。</p>
+            <h1 id="conversation-title">心理对话</h1>
           </div>
           <div class="conversation-head-side">
             <button type="button" class="head-action" @click="handleNewSession">
@@ -240,10 +239,8 @@ function formatTime(value?: string) {
           tabindex="0"
         >
           <div v-if="chatStore.messages.length === 0" class="empty-state">
-            <span class="empty-badge"><i aria-hidden="true" />可以随时停下</span>
-            <h2>从最近困扰你的事开始</h2>
-            <p>不需要一次讲完所有背景，先写下最近压在心头的一件事。</p>
-            <div class="prompt-row" aria-label="试试这样说">
+            <h2>开始对话</h2>
+            <div class="prompt-row" aria-label="快速开场">
               <button
                 v-for="prompt in starterPrompts"
                 :key="prompt"
@@ -254,7 +251,7 @@ function formatTime(value?: string) {
                 {{ prompt }}
               </button>
             </div>
-            <p class="empty-note">本系统不替代专业诊疗。如果出现紧急风险，请立即联系身边可信任的人并拨打 12356、120 或 110。</p>
+            <p class="empty-note">非医疗诊断 紧急求助 12356 / 120 / 110</p>
           </div>
 
           <article
@@ -265,7 +262,7 @@ function formatTime(value?: string) {
             :aria-label="`${messageRoleLabel(item.role)}消息`"
           >
             <div class="message-bubble">
-              <p>{{ item.content || (chatStore.loading && item.role === 'assistant' ? '正在思考回复…' : '') }}</p>
+              <p>{{ item.content || (chatStore.loading && item.role === 'assistant' ? '正在回复' : '') }}</p>
               <time>{{ formatTime(item.createdAt) }}</time>
             </div>
           </article>

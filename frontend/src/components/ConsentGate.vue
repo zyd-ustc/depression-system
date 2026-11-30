@@ -48,25 +48,24 @@ async function cancel() {
   >
     <template #title>
       <div class="dialog-head">
-        <h2>用户知情同意书</h2>
-        <p id="consent-dialog-description">继续前请阅读隐私政策与服务条款。</p>
+        <h2>知情同意</h2>
       </div>
     </template>
 
     <div class="modal-policy" tabindex="0" aria-label="知情同意摘要">
-      <p>系统会保存账号信息、会话内容、风险评估和必要运行日志，用于提供连续对话、安全监测和服务改进。</p>
-      <p>本系统不替代专业诊疗。如果出现紧急自伤或伤害他人的风险，请立即联系当地紧急救助电话或可信任的人。</p>
-      <RouterLink :to="{ name: 'privacy' }">查看完整隐私政策与服务条款</RouterLink>
+      <p>系统保存账号与对话记录 用于连续会话与安全监测</p>
+      <p>非医疗诊断 紧急风险请立即拨打 12356 / 120 / 110</p>
+      <RouterLink :to="{ name: 'privacy' }">完整隐私条款</RouterLink>
     </div>
 
     <a-checkbox v-model:checked="checked" class="consent-check">
-      我已阅读并同意隐私政策与服务条款
+      我已阅读并同意
     </a-checkbox>
 
     <div class="dialog-footer">
       <a-button @click="cancel">取消</a-button>
       <a-button type="primary" :loading="loading" @click="submit">
-        我已阅读并同意
+        同意并继续
       </a-button>
     </div>
   </a-modal>

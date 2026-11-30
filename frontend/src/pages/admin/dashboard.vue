@@ -82,9 +82,7 @@ onMounted(async () => {
 
     <section class="admin-content" aria-labelledby="admin-dashboard-title" :aria-busy="loading">
       <header class="page-head compact">
-        <span class="eyebrow">Dashboard</span>
         <h1 id="admin-dashboard-title">仪表盘</h1>
-        <p>系统运行状态、活跃会话、高风险预警与最新对话集中概览。</p>
         <a-button :loading="loading" @click="load">
           <template #icon>
             <ReloadOutlined />
@@ -126,28 +124,28 @@ onMounted(async () => {
               <span class="chart-value">{{ row.value }}</span>
             </div>
           </div>
-          <p v-else class="empty-copy">暂无对话数据。</p>
+          <p v-else class="empty-copy">暂无数据</p>
         </article>
 
         <article class="plain-panel">
-          <h2>系统运行状态</h2>
+          <h2>运行状态</h2>
           <dl class="compact-kv">
             <dt>对话模型</dt>
-            <dd>{{ dashboard?.model_configured ? `${dashboard.model_name} (在线)` : '未配置 Key（本地 Fallback）' }}</dd>
-            <dt>MiniRAG 索引</dt>
-            <dd>{{ dashboard?.rag_ready ? `就绪（${dashboard.rag_chunk_count} 片段）` : '未就绪' }}</dd>
+            <dd>{{ dashboard?.model_configured ? `${dashboard.model_name} 在线` : '未配置' }}</dd>
+            <dt>知识索引</dt>
+            <dd>{{ dashboard?.rag_ready ? `就绪 ${dashboard.rag_chunk_count} 条` : '未就绪' }}</dd>
             <dt>总会话数</dt>
             <dd>{{ dashboard?.total_conversations ?? 0 }}</dd>
           </dl>
         </article>
 
         <article class="plain-panel">
-          <h2>高风险预警概览</h2>
+          <h2>高风险预警</h2>
           <ul class="clean-list">
             <li v-for="item in highRiskItems" :key="item.conversation_id">
-              #{{ item.conversation_id }} {{ item.username }}：{{ item.risk.rationale || '高风险警报' }}
+              #{{ item.conversation_id }} {{ item.username }} {{ item.risk.rationale || '高风险' }}
             </li>
-            <li v-if="!highRiskItems.length">暂无高风险会话。</li>
+            <li v-if="!highRiskItems.length">暂无高风险会话</li>
           </ul>
         </article>
 
@@ -161,10 +159,10 @@ onMounted(async () => {
               @click="router.push({ name: 'admin-sessions', query: { id: String(item.conversation_id) } })"
             >
               <span>#{{ item.conversation_id }}</span>
-              <span class="table-title">{{ item.username }} · {{ item.title }}</span>
+              <span class="table-title">{{ item.username }} {{ item.title }}</span>
               <em>{{ item.topic_state.session_status === 'ended' ? '已结束' : '进行中' }}</em>
             </button>
-            <p v-if="!recentConversations.length" class="empty-copy">暂无会话记录。</p>
+            <p v-if="!recentConversations.length" class="empty-copy">暂无记录</p>
           </div>
         </article>
       </section>

@@ -146,9 +146,7 @@ watch(filter, () => {
     <AdminNav />
     <section class="admin-content monitor-content" aria-labelledby="sessions-title" :aria-busy="loading">
       <header class="page-head compact">
-        <span class="eyebrow">Session Monitoring</span>
         <h1 id="sessions-title">会话监控</h1>
-        <p>实时查看 LangGraph 轨迹、8 维证据槽位充分度、双层风险评估与输出合规护栏。</p>
         <a-button :loading="loading" @click="load(true)">
           <template #icon>
             <ReloadOutlined />
@@ -179,7 +177,7 @@ watch(filter, () => {
             <small>{{ item.title }}</small>
             <em>本轮 {{ item.risk.level }} / 峰值 {{ item.peak_risk }}</em>
           </button>
-          <p v-if="!filteredConversations.length" class="empty-copy">暂无匹配会话。</p>
+          <p v-if="!filteredConversations.length" class="empty-copy">暂无匹配会话</p>
         </aside>
 
         <section v-if="selected" class="session-detail" aria-label="会话详情">
@@ -251,7 +249,7 @@ watch(filter, () => {
               <p>{{ item.content }}</p>
               <time>{{ formatTime(item.created_at) }}</time>
             </article>
-            <p v-if="!selected.messages.length" class="empty-copy">暂无对话记录。</p>
+            <p v-if="!selected.messages.length" class="empty-copy">暂无对话记录</p>
           </section>
 
           <section class="detail-grid">
@@ -295,7 +293,7 @@ watch(filter, () => {
       :confirm-loading="closing"
       @ok="confirmForceClose"
     >
-      <p>结束该会话后，系统将在对话末尾插入安全介入说明并停止继续推进普通话题。</p>
+      <p>结束后将在对话末尾写入介入说明并停止推进话题</p>
       <a-input v-model:value="closeReason" placeholder="请输入介入说明" />
     </a-modal>
   </main>

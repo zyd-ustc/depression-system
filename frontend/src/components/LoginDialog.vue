@@ -87,18 +87,17 @@ async function submit() {
     <template #title>
       <div class="dialog-head">
         <h2>{{ mode === 'login' ? '登录' : '注册' }}</h2>
-        <p id="auth-dialog-description">进入心理对话协助</p>
       </div>
     </template>
 
     <a-form layout="vertical" class="auth-form" @submit.prevent>
-      <a-form-item label="用户名 / 邮箱">
+      <a-form-item label="用户名">
         <a-input
           ref="usernameInput"
           v-model:value="form.username"
-          placeholder="请输入用户名或邮箱"
+          placeholder="用户名或邮箱"
           autocomplete="username"
-          aria-label="用户名或邮箱"
+          aria-label="用户名"
           autofocus
           @keyup.enter="submit"
         >
@@ -127,10 +126,10 @@ async function submit() {
     <div class="dialog-footer">
       <div class="dialog-links">
         <button v-if="mode === 'login'" type="button" class="text-link" @click="message.info('请联系管理员重置密码')">
-          忘记密码？
+          忘记密码
         </button>
         <button type="button" class="text-link" @click="mode = mode === 'login' ? 'register' : 'login'">
-          {{ mode === 'login' ? '注册账号' : '已有账号？去登录' }}
+          {{ mode === 'login' ? '注册账号' : '去登录' }}
         </button>
       </div>
       <a-button type="primary" :loading="loading" @click="submit">

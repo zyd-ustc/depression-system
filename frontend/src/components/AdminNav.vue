@@ -24,7 +24,7 @@ async function logout() {
   <header class="app-topbar admin-topbar">
     <RouterLink class="brand-lockup" :to="{ name: 'admin-dashboard' }" aria-label="后台仪表盘">
       <span class="brand-mark" aria-hidden="true">管</span>
-      <span>安全管理后台</span>
+      <span>管理后台</span>
     </RouterLink>
     <nav class="admin-tabs" aria-label="后台导航">
       <RouterLink

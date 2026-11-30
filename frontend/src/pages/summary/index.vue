@@ -25,7 +25,7 @@ const durationText = computed(() => {
 const topicText = computed(() => {
   const covered = detail.value?.topic.covered_topics ?? [];
   if (covered.length) return covered.join(' / ');
-  return detail.value?.topic.current_topic || '尚未形成稳定主题';
+  return detail.value?.topic.current_topic || '暂无';
 });
 const riskLevel = computed(() => detail.value?.risk.level ?? null);
 const riskLabel = computed(() => {
@@ -35,10 +35,10 @@ const riskLabel = computed(() => {
   return '未评估';
 });
 const riskCopy = computed(() => {
-  if (riskLevel.value === 'high') return '当前会话存在高风险信号，建议立即联系身边可信任的亲友，并拨打全国心理援助热线 12356 或急救电话 120、110。';
-  if (riskLevel.value === 'medium') return '当前会话存在中风险信号，建议持续留意情绪和睡眠变化，必要时拨打 12356 或预约线下心理与精神科评估。';
-  if (riskLevel.value === 'low') return '当前会话处于低风险水平，可保持日常作息记录，按自身节奏继续梳理。';
-  return '暂无会话记录，完成对话后可在这里回看整理结果。';
+  if (riskLevel.value === 'high') return '检测到高风险信号 请立即联系亲友并拨打 12356 / 120 / 110';
+  if (riskLevel.value === 'medium') return '检测到中风险信号 建议留意情绪变化或拨打 12356';
+  if (riskLevel.value === 'low') return '当前低风险 按自身节奏继续梳理';
+  return '完成对话后在此查看总结';
 });
 
 function formatDate(value: string) {
@@ -83,9 +83,8 @@ onMounted(async () => {
     </header>
 
     <section class="page-head" aria-labelledby="summary-title">
-      <span class="eyebrow">Session Summary</span>
       <h1 id="summary-title">会话总结</h1>
-      <p>{{ detail ? `当前会话：#${detail.id} ${detail.title}` : '对本轮会话的主题、状态和后续求助资源进行整理。' }}</p>
+      <p v-if="detail">{{ detail.title }}</p>
     </section>
 
     <section class="summary-grid" aria-label="会话统计" :aria-busy="loading">
@@ -115,34 +114,34 @@ onMounted(async () => {
       <article class="plain-panel">
         <h2>会话阶段</h2>
         <p>
-          {{ detail ? (detail.topic.session_status === 'ended' ? '已收束' : '进行中') : '未加载会话' }}
-          <span v-if="detail?.topic.current_topic"> · 当前焦点：{{ detail.topic.current_topic }}</span>
+          {{ detail ? (detail.topic.session_status === 'ended' ? '已收束' : '进行中') : '未加载' }}
+          <span v-if="detail?.topic.current_topic"> {{ detail.topic.current_topic }}</span>
         </p>
       </article>
     </section>
 
     <section v-if="detail?.summary_text" class="plain-panel">
-      <h2>本轮收束小结</h2>
+      <h2>收束小结</h2>
       <p style="white-space: pre-wrap;">{{ detail.summary_text }}</p>
     </section>
 
     <section class="plain-panel risk-summary" :class="`is-${riskLevel || 'none'}`">
-      <h2>安全与边界提示</h2>
+      <h2>安全提示</h2>
       <p>{{ riskCopy }}</p>
     </section>
 
     <section class="resource-row" aria-label="后续建议与资源">
       <article>
         <h2>后续建议</h2>
-        <p>继续记录睡眠、精力与情绪波动。若困扰持续超过两周或明显影响生活，请寻求专业评估。</p>
+        <p>困扰持续超过两周建议线下专业评估</p>
       </article>
       <article>
         <h2>求助热线</h2>
-        <p>全国统一心理援助热线 12356。遇紧急生命安全风险请立即拨打医疗急救 120 或报警电话 110。</p>
+        <p>心理援助 12356 急救 120 报警 110</p>
       </article>
       <article>
-        <h2>免责声明</h2>
-        <p>本总结仅基于对话内容整理，不构成医学诊断、临床量表评分或治疗处方。</p>
+        <h2>服务边界</h2>
+        <p>仅供对话整理 不构成医学诊断或处方</p>
       </article>
     </section>
   </main>

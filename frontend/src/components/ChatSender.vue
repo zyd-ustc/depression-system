@@ -42,7 +42,7 @@ function submit() {
       v-model:value="value"
       class="sender-input"
       :auto-size="{ minRows: 2, maxRows: 6 }"
-      :placeholder="ended ? '本轮已收束，如需补充或需要紧急支持可继续输入，或点击左侧开始新会话' : '输入你想聊的困扰或问题'"
+      :placeholder="ended ? '本轮已收束 可继续补充或开启新会话' : '输入你想聊的事'"
       aria-describedby="sender-help"
       @keydown.meta.enter.prevent="submit"
       @keydown.ctrl.enter.prevent="submit"

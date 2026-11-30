@@ -19,11 +19,6 @@ const form = reactive({
 
 const mode = computed<'login' | 'register'>(() => route.name === 'register' ? 'register' : 'login');
 const title = computed(() => mode.value === 'login' ? '登录' : '注册');
-const description = computed(() =>
-  mode.value === 'login'
-    ? '进入心理对话协助，继续你的支持会话。'
-    : '创建账号后即可开始心理对话。',
-);
 const alternateRoute = computed(() => mode.value === 'login' ? { name: 'register' } : { name: 'login' });
 
 watch(
@@ -101,28 +96,25 @@ async function submit() {
       </RouterLink>
 
       <div>
-        <blockquote>把最近的困扰分段讲清楚，整理成可回看的记录。</blockquote>
-        <p style="margin-top: 18px;">
-          系统按 8 个常见维度记录对话内容，不提供医学诊断或用药建议，对话可随时结束。
-        </p>
+        <blockquote>说清困扰<br>理清状态</blockquote>
       </div>
 
       <ul class="auth-points">
         <li>
           <CheckCircleOutlined />
-          规则与语义双层校验风险，高危回复先过输出守卫
+          双层安全校验
         </li>
         <li>
           <CheckCircleOutlined />
-          按 8 个常见维度逐步记录困扰、睡眠与现实支持
+          8 维结构梳理
         </li>
         <li>
           <CheckCircleOutlined />
-          对话记录与收束总结保存在当前账号下，可随时回看
+          记录随时回看
         </li>
       </ul>
 
-      <RouterLink class="l-btn ghost" :to="{ name: 'landing' }">了解这个产品</RouterLink>
+      <RouterLink class="text-link" :to="{ name: 'landing' }">了解产品</RouterLink>
     </aside>
 
     <section class="auth-main">
@@ -134,17 +126,16 @@ async function submit() {
 
         <header class="auth-head">
           <h1 id="auth-title">{{ title }}</h1>
-          <p>{{ description }}</p>
         </header>
 
         <a-form layout="vertical" class="form-stack" @submit.prevent="submit">
-          <a-form-item label="用户名 / 邮箱">
+          <a-form-item label="用户名">
             <a-input
               ref="usernameInput"
               v-model:value="form.username"
               autocomplete="username"
-              placeholder="请输入用户名或邮箱"
-              aria-label="用户名或邮箱"
+              placeholder="用户名或邮箱"
+              aria-label="用户名"
               autofocus
               @keyup.enter="submit"
             >
@@ -176,15 +167,15 @@ async function submit() {
 
         <footer class="auth-links">
           <button type="button" class="text-link" @click="message.info('请联系管理员重置密码')">
-            忘记密码？
+            忘记密码
           </button>
           <RouterLink :to="alternateRoute">
-            {{ mode === 'login' ? '注册账号' : '已有账号？去登录' }}
+            {{ mode === 'login' ? '注册账号' : '去登录' }}
           </RouterLink>
         </footer>
 
         <p class="auth-note">
-          登录或注册即表示你已知晓本系统只提供支持性沟通与主题梳理，不提供医学诊断，不替代专业心理咨询与危机干预。出现紧急风险请拨打 12356、120 或 110。
+          非医疗诊断 紧急求助 12356 / 120 / 110
         </p>
       </div>
     </section>

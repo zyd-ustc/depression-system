@@ -60,13 +60,13 @@ async function logout() {
         <template #icon>
           <PlusOutlined />
         </template>
-        开始新会话
+        新会话
       </a-button>
       <a-button block @click="$emit('continue-session')">
         <template #icon>
           <HistoryOutlined />
         </template>
-        载入最近会话
+        继续上次
       </a-button>
     </nav>
 
@@ -81,11 +81,11 @@ async function logout() {
           :class="{ 'is-active': item.id === chatStore.conversationId }"
           @click="$emit('select-session', item.id)"
         >
-          <span>#{{ item.id }} · {{ item.title }}</span>
-          <small>{{ item.turn_count }} 轮 · {{ item.session_status === 'ended' ? '已收束' : '进行中' }}</small>
+          <span>{{ item.title }}</span>
+          <small>{{ item.turn_count }} 轮 {{ item.session_status === 'ended' ? '已收束' : '进行中' }}</small>
         </button>
       </div>
-      <p v-else class="empty-copy">暂无历史会话</p>
+      <p v-else class="empty-copy">暂无记录</p>
     </section>
 
     <section class="side-section" aria-labelledby="risk-status-title">

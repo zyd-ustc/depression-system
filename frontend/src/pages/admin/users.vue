@@ -81,9 +81,7 @@ onMounted(async () => {
     <AdminNav />
     <section class="admin-content" aria-labelledby="users-title" :aria-busy="loading">
       <header class="page-head compact">
-        <span class="eyebrow">Users</span>
-        <h1 id="users-title">用户列表（只读）</h1>
-        <p>查看注册用户、知情同意签署状态、会话数量与最近活跃时间。</p>
+        <h1 id="users-title">用户列表</h1>
       </header>
 
       <section class="toolbar" aria-label="用户筛选工具">
@@ -121,7 +119,7 @@ onMounted(async () => {
           <span>{{ row.session_count }}</span>
           <span>{{ formatTime(row.last_active_at) }}</span>
         </div>
-        <p v-if="!pagedRows.length" class="empty-copy">暂无匹配用户。</p>
+        <p v-if="!pagedRows.length" class="empty-copy">暂无匹配用户</p>
       </div>
 
       <footer class="pagination-lite" aria-label="分页">

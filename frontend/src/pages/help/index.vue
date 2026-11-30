@@ -5,24 +5,24 @@ import { computed, ref } from 'vue';
 const keyword = ref('');
 const faqs = [
   {
-    question: '系统可以替代心理咨询或临床诊断吗？',
-    answer: '不可以。系统只提供支持性沟通、主题梳理和风险提示，不能替代医生、心理咨询师或危机干预服务。',
+    question: '能否替代诊疗',
+    answer: '不能 仅提供支持对话与状态梳理',
   },
   {
-    question: '为什么需要知情同意？',
-    answer: '因为系统会处理你的文字表达并记录会话状态与安全评估。知情同意用于说明数据使用范围与服务边界。',
+    question: '为何需要知情同意',
+    answer: '确认数据保存范围与非医疗边界',
   },
   {
-    question: '登录过期怎么办？',
-    answer: '登录凭证有有效期，过期后前端会自动引导重新登录，原有历史会话会在后端安全保留。',
+    question: '登录过期怎么办',
+    answer: '重新登录即可 历史会话自动保留',
   },
   {
-    question: '看到高风险提示时该怎么做？',
-    answer: '如果你或他人存在紧急危险，请立即拨打全国心理援助热线 12356、医疗急救 120 或报警电话 110，并联系身边可信任的人。',
+    question: '看到高风险提示怎么办',
+    answer: '联系身边亲友并拨打 12356 / 120 / 110',
   },
   {
-    question: '如何查看之前的对话？',
-    answer: '你可以在对话页左侧“历史会话”列表中点击任意历史记录切换查看，或点击“载入最近会话”。',
+    question: '如何查看历史对话',
+    answer: '在对话页左侧历史列表点击切换',
   },
 ];
 
@@ -42,14 +42,12 @@ const filteredFaqs = computed(() => {
       </RouterLink>
       <nav class="top-nav" aria-label="页面导航">
         <RouterLink :to="{ name: 'chat' }">返回对话</RouterLink>
-        <RouterLink :to="{ name: 'about' }">关于项目</RouterLink>
+        <RouterLink :to="{ name: 'about' }">关于</RouterLink>
       </nav>
     </header>
 
     <section class="page-head" aria-labelledby="help-title">
-      <span class="eyebrow">Help Center</span>
-      <h1 id="help-title">帮助中心</h1>
-      <p>查找使用说明、隐私解释、风险提示含义与紧急求助热线。</p>
+      <h1 id="help-title">帮助</h1>
     </section>
 
     <label class="search-field">
@@ -68,7 +66,7 @@ const filteredFaqs = computed(() => {
           <p>{{ faq.answer }}</p>
         </div>
       </details>
-      <p v-if="!filteredFaqs.length" class="empty-copy">没有找到匹配的问题。</p>
+      <p v-if="!filteredFaqs.length" class="empty-copy">无匹配问题</p>
     </section>
   </main>
 </template>
