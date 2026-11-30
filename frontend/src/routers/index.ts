@@ -3,10 +3,20 @@ import { useUserStore } from '@/stores';
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to) {
+    if (to.hash) return { el: to.hash, behavior: 'smooth' };
+    return { top: 0 };
+  },
   routes: [
     {
       path: '/',
+      name: 'landing',
+      component: () => import('@/pages/landing/index.vue'),
+    },
+    {
+      path: '/chat',
       name: 'chat',
+      meta: { requiresAuth: true },
       component: () => import('@/pages/chat/index.vue'),
     },
     {
@@ -70,7 +80,7 @@ const router = createRouter({
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: { name: 'chat' },
+      redirect: { name: 'landing' },
     },
   ],
 });

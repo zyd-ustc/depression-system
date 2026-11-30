@@ -35,9 +35,9 @@ const riskLabel = computed(() => {
   return '未评估';
 });
 const riskCopy = computed(() => {
-  if (riskLevel.value === 'high') return '高风险：建议立即联系身边可信任的人，并拨打全国心理援助热线 12356 或急救电话 120 / 110。';
-  if (riskLevel.value === 'medium') return '中风险：建议持续关注情绪和睡眠变化，必要时拨打 12356 或预约线下专业咨询。';
-  if (riskLevel.value === 'low') return '低风险：当前适合继续保持日常作息观察，并按自己的节奏梳理情绪。';
+  if (riskLevel.value === 'high') return '当前会话存在高风险信号，建议立即联系身边可信任的亲友，并拨打全国心理援助热线 12356 或急救电话 120、110。';
+  if (riskLevel.value === 'medium') return '当前会话存在中风险信号，建议持续留意情绪和睡眠变化，必要时拨打 12356 或预约线下心理与精神科评估。';
+  if (riskLevel.value === 'low') return '当前会话处于低风险水平，可保持日常作息记录，按自身节奏继续梳理。';
   return '暂无会话记录，完成对话后可在这里回看整理结果。';
 });
 
@@ -69,11 +69,17 @@ onMounted(async () => {
 <template>
   <main class="content-page">
     <header class="page-nav">
-      <button type="button" class="text-link with-icon" @click="router.push({ name: 'chat' })">
-        <ArrowLeftOutlined />
-        返回对话
-      </button>
-      <RouterLink :to="{ name: 'help' }">帮助中心</RouterLink>
+      <RouterLink class="brand-lockup" :to="{ name: 'chat' }" aria-label="返回对话">
+        <span class="brand-mark" aria-hidden="true">心</span>
+        <span>心理对话协助</span>
+      </RouterLink>
+      <nav class="top-nav" aria-label="页面导航">
+        <button type="button" class="text-link with-icon" @click="router.push({ name: 'chat' })">
+          <ArrowLeftOutlined />
+          返回对话
+        </button>
+        <RouterLink :to="{ name: 'help' }">帮助中心</RouterLink>
+      </nav>
     </header>
 
     <section class="page-head" aria-labelledby="summary-title">
@@ -132,7 +138,7 @@ onMounted(async () => {
       </article>
       <article>
         <h2>求助热线</h2>
-        <p>全国统一心理援助热线：12356；紧急生命安全风险请立即拨打医疗急救 120 或报警电话 110。</p>
+        <p>全国统一心理援助热线 12356。遇紧急生命安全风险请立即拨打医疗急救 120 或报警电话 110。</p>
       </article>
       <article>
         <h2>免责声明</h2>

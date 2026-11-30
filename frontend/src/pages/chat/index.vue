@@ -4,6 +4,7 @@ import {
   FileTextOutlined,
   LoginOutlined,
   LogoutOutlined,
+  PlusOutlined,
   QuestionCircleOutlined,
 } from '@ant-design/icons-vue';
 import { message as antMessage } from 'ant-design-vue';
@@ -21,6 +22,17 @@ const chatStore = useChatStore();
 const router = useRouter();
 const showLogin = ref(false);
 const messageListRef = ref<HTMLElement | null>(null);
+const senderRef = ref<{ setValue: (text: string) => void } | null>(null);
+
+const starterPrompts = [
+  '最近总是睡不好，脑子停不下来',
+  '白天提不起劲，什么都不想做',
+  '想聊聊和家人之间的关系',
+];
+
+function useStarterPrompt(text: string) {
+  senderRef.value?.setValue(text);
+}
 
 const canChat = computed(() => userStore.isAuthed && !userStore.consentRequired && !userStore.isAdmin);
 const turnCount = computed(() => chatStore.messages.filter(item => item.role === 'user').length);
@@ -134,7 +146,7 @@ async function handleSubmit(message: string) {
   catch (error) {
     const text = error instanceof Error && error.message.trim()
       ? error.message
-      : '发送失败：网络或服务未返回错误信息';
+      : '发送失败，请检查网络或服务状态';
     antMessage.error(text);
   }
 }
@@ -176,19 +188,17 @@ function formatTime(value?: string) {
           <QuestionCircleOutlined />
           帮助
         </RouterLink>
-        <a-button v-if="userStore.isAdmin" @click="router.push({ name: 'admin-dashboard' })">
-          <template #icon>
-            <DashboardOutlined />
-          </template>
+        <RouterLink v-if="userStore.isAdmin" :to="{ name: 'admin-dashboard' }">
+          <DashboardOutlined />
           后台
-        </a-button>
-        <a-button v-else-if="userStore.isAuthed" danger @click="handleLogout">
+        </RouterLink>
+        <a-button v-else-if="userStore.isAuthed" class="nav-quiet" aria-label="退出登录" @click="handleLogout">
           <template #icon>
             <LogoutOutlined />
           </template>
           退出
         </a-button>
-        <a-button v-else @click="router.push({ name: 'login' })">
+        <a-button v-else type="primary" @click="router.push({ name: 'login' })">
           <template #icon>
             <LoginOutlined />
           </template>
@@ -210,8 +220,14 @@ function formatTime(value?: string) {
             <h1 id="conversation-title">心理支持对话</h1>
             <p>支持性沟通与结构化梳理，不替代线下专业诊疗。</p>
           </div>
-          <div class="risk-chip" :class="`is-${chatStore.risk?.level || 'none'}`">
-            {{ riskLabel }}
+          <div class="conversation-head-side">
+            <button type="button" class="head-action" @click="handleNewSession">
+              <PlusOutlined />
+              新会话
+            </button>
+            <div class="risk-chip" :class="`is-${chatStore.risk?.level || 'none'}`">
+              {{ riskLabel }}
+            </div>
           </div>
         </header>
 
@@ -224,9 +240,21 @@ function formatTime(value?: string) {
           tabindex="0"
         >
           <div v-if="chatStore.messages.length === 0" class="empty-state">
-            <span>Ready</span>
-            <h2>从最近的一刻开始</h2>
-            <p>不用一次说清全部，先从当下最压在心头的一件事聊起。</p>
+            <span class="empty-badge"><i aria-hidden="true" />可以随时停下</span>
+            <h2>从最近困扰你的事开始</h2>
+            <p>不需要一次讲完所有背景，先写下最近压在心头的一件事。</p>
+            <div class="prompt-row" aria-label="试试这样说">
+              <button
+                v-for="prompt in starterPrompts"
+                :key="prompt"
+                type="button"
+                class="prompt-chip"
+                @click="useStarterPrompt(prompt)"
+              >
+                {{ prompt }}
+              </button>
+            </div>
+            <p class="empty-note">本系统不替代专业诊疗。如果出现紧急风险，请立即联系身边可信任的人并拨打 12356、120 或 110。</p>
           </div>
 
           <article
@@ -258,7 +286,7 @@ function formatTime(value?: string) {
           </section>
         </div>
 
-        <ChatSender :loading="chatStore.loading" :ended="sessionEnded" @submit="handleSubmit" />
+        <ChatSender ref="senderRef" :loading="chatStore.loading" :ended="sessionEnded" @submit="handleSubmit" />
       </section>
     </section>
 

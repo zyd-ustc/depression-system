@@ -37,7 +37,8 @@ async function logout() {
       </RouterLink>
     </nav>
     <nav class="top-nav" aria-label="后台操作">
-      <a-button danger @click="logout">
+      <RouterLink :to="{ name: 'landing' }">产品页</RouterLink>
+      <a-button class="nav-quiet" @click="logout">
         <template #icon>
           <LogoutOutlined />
         </template>

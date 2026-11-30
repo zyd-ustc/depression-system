@@ -219,7 +219,7 @@ watch(filter, () => {
               <h2>话题与侧写</h2>
               <dl class="compact-kv">
                 <dt>阶段 / 轮次</dt>
-                <dd>{{ selected.topic_state.stage }} (预热 {{ selected.topic_state.warmup_turns }}/5)</dd>
+                <dd>{{ selected.topic_state.stage }} (预热 {{ selected.topic_state.warmup_turns }}/4)</dd>
                 <dt>当前主题</dt>
                 <dd>{{ selected.topic_state.current_topic || '-' }}</dd>
                 <dt>已覆盖</dt>
@@ -259,7 +259,7 @@ watch(filter, () => {
               <h2>LangGraph 流转轨迹与 RAG</h2>
               <ul v-if="graphTrace.length" class="clean-list">
                 <li v-for="(step, idx) in graphTrace" :key="`${step.node}-${idx}`">
-                  <strong>{{ step.node }}</strong> → {{ step.decision }} ({{ step.latency_ms }}ms)
+                  <strong>{{ step.node }}</strong>: {{ step.decision }} ({{ step.latency_ms }}ms)
                 </li>
               </ul>
               <dl class="compact-kv">

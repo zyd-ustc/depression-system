@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdminDashboardResponse } from '@/api/types';
-import { AlertOutlined, ApiOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons-vue';
+import { AlertOutlined, ClockCircleOutlined, MessageOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons-vue';
 import { message } from 'ant-design-vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -100,11 +100,12 @@ onMounted(async () => {
           <span class="metric-value">{{ dashboard?.total_users ?? 0 }}</span>
         </article>
         <article class="metric-card">
-          <ApiOutlined />
+          <MessageOutlined />
           <span>累计用户轮次</span>
           <span class="metric-value">{{ dashboard?.total_user_turns ?? 0 }}</span>
         </article>
         <article class="metric-card">
+          <ClockCircleOutlined />
           <span>进行中会话</span>
           <span class="metric-value">{{ dashboard?.active_conversations ?? 0 }}</span>
         </article>

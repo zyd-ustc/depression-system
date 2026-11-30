@@ -92,6 +92,11 @@ async function logout() {
       <div class="risk-status" :class="`is-${chatStore.risk?.level || 'none'}`">
         <span id="risk-status-title">安全状态</span>
         <span class="risk-label">{{ riskLabel }}</span>
+        <div class="risk-scale" aria-hidden="true">
+          <i :class="{ 'is-on': chatStore.risk?.level === 'low' }" />
+          <i :class="{ 'is-on': chatStore.risk?.level === 'medium' }" />
+          <i :class="{ 'is-on': chatStore.risk?.level === 'high' }" />
+        </div>
       </div>
       <dl class="compact-kv" aria-label="当前会话状态">
         <dt>阶段</dt>

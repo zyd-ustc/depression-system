@@ -12,6 +12,7 @@ import router from './routers';
 import store from './stores';
 import 'ant-design-vue/dist/reset.css';
 import './styles/index.css';
+import './styles/landing.css';
 
 const app = createApp(App);
 

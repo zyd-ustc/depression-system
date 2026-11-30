@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DownOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import { computed, ref } from 'vue';
 
 const keyword = ref('');
@@ -35,8 +36,14 @@ const filteredFaqs = computed(() => {
 <template>
   <main class="content-page">
     <header class="page-nav">
-      <RouterLink :to="{ name: 'chat' }">返回对话</RouterLink>
-      <RouterLink :to="{ name: 'about' }">关于项目</RouterLink>
+      <RouterLink class="brand-lockup" :to="{ name: 'chat' }" aria-label="返回对话">
+        <span class="brand-mark" aria-hidden="true">心</span>
+        <span>心理对话协助</span>
+      </RouterLink>
+      <nav class="top-nav" aria-label="页面导航">
+        <RouterLink :to="{ name: 'chat' }">返回对话</RouterLink>
+        <RouterLink :to="{ name: 'about' }">关于项目</RouterLink>
+      </nav>
     </header>
 
     <section class="page-head" aria-labelledby="help-title">
@@ -46,15 +53,21 @@ const filteredFaqs = computed(() => {
     </section>
 
     <label class="search-field">
+      <SearchOutlined aria-hidden="true" />
       <span class="sr-only">搜索常见问题</span>
       <input v-model="keyword" type="search" placeholder="搜索问题" />
     </label>
 
     <section class="faq-list" aria-label="常见问题">
-      <article v-for="faq in filteredFaqs" :key="faq.question">
-        <h2>{{ faq.question }}</h2>
-        <p>{{ faq.answer }}</p>
-      </article>
+      <details v-for="faq in filteredFaqs" :key="faq.question">
+        <summary>
+          <span>{{ faq.question }}</span>
+          <DownOutlined aria-hidden="true" />
+        </summary>
+        <div class="ans">
+          <p>{{ faq.answer }}</p>
+        </div>
+      </details>
       <p v-if="!filteredFaqs.length" class="empty-copy">没有找到匹配的问题。</p>
     </section>
   </main>

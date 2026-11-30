@@ -1,6 +1,17 @@
 <template>
   <main class="document-page">
     <section class="document-shell" aria-labelledby="legal-title">
+      <header class="page-nav">
+        <RouterLink class="brand-lockup" :to="{ name: 'chat' }" aria-label="返回对话">
+          <span class="brand-mark" aria-hidden="true">心</span>
+          <span>心理对话协助</span>
+        </RouterLink>
+        <nav class="top-nav" aria-label="页面导航">
+          <RouterLink :to="{ name: 'chat' }">返回对话</RouterLink>
+          <RouterLink :to="{ name: 'about' }">关于项目</RouterLink>
+        </nav>
+      </header>
+
       <header class="document-head">
         <span class="eyebrow">Privacy & Terms</span>
         <h1 id="legal-title">隐私政策与服务条款</h1>

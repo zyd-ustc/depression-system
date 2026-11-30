@@ -12,6 +12,14 @@ const emit = defineEmits<{
 }>();
 
 const value = ref('');
+const inputRef = ref<{ focus?: () => void } | null>(null);
+
+function setValue(text: string) {
+  value.value = text;
+  inputRef.value?.focus?.();
+}
+
+defineExpose({ setValue });
 
 function submit() {
   if (props.loading) {
@@ -30,10 +38,11 @@ function submit() {
   <form class="sender" aria-label="发送心理对话消息" @submit.prevent="submit">
     <a-textarea
       id="conversation-input"
+      ref="inputRef"
       v-model:value="value"
       class="sender-input"
       :auto-size="{ minRows: 2, maxRows: 6 }"
-      :placeholder="ended ? '本轮已收束，如需补充或需要紧急支持可继续输入，或点击左侧开始新会话' : '写下此刻最真实的一句话'"
+      :placeholder="ended ? '本轮已收束，如需补充或需要紧急支持可继续输入，或点击左侧开始新会话' : '输入你想聊的困扰或问题'"
       aria-describedby="sender-help"
       @keydown.meta.enter.prevent="submit"
       @keydown.ctrl.enter.prevent="submit"
