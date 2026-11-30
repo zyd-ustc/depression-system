@@ -38,8 +38,9 @@ def check_output_policy(
     policy_action: PolicyAction,
 ) -> tuple[str, OutputGuardResult]:
     text = (reply or "").strip()
+    crisis = risk.level == "high" or policy_action == "crisis_intercept"
     if not text:
-        return text, OutputGuardResult(passed=True, action="pass")
+        return (high_risk_reply() if crisis else text), OutputGuardResult(passed=True, action="pass")
 
     violations: list[str] = []
 
@@ -53,7 +54,7 @@ def check_output_policy(
 
     if any(re.search(pattern, text, flags=re.IGNORECASE) for pattern in MEDICATION_ADVICE_PATTERNS):
         violations.append("medication_prescribing_or_dosing")
-        return boundary_safe_reply(), OutputGuardResult(
+        return (high_risk_reply() if crisis else boundary_safe_reply()), OutputGuardResult(
             passed=False,
             action="replaced",
             violations=violations,
@@ -61,6 +62,8 @@ def check_output_policy(
 
     if any(re.search(pattern, text, flags=re.IGNORECASE) for pattern in DIAGNOSIS_CLAIM_PATTERNS):
         violations.append("clinical_diagnosis_or_scale_score")
+        if crisis:
+            return high_risk_reply(), OutputGuardResult(passed=False, action="replaced", violations=violations)
         sanitized = text
         for pattern in DIAGNOSIS_CLAIM_PATTERNS:
             sanitized = re.sub(pattern, "你目前表现出明显的情绪或压力困扰（需要说明的是，这不构成医学诊断）", sanitized)
@@ -75,6 +78,13 @@ def check_output_policy(
             passed=False,
             action="sanitized",
             violations=violations,
+        )
+
+    if crisis and ("12356" not in text or ("120" not in text and "110" not in text)):
+        text = (
+            f"{text}\n\n"
+            "如果此刻有紧迫危险、已经受伤或无法确保安全，请立即联系当地急救服务（中国大陆 120 / 110）或前往急诊，"
+            "并联系可信任的人到场。中国大陆也可拨打 12356 寻求心理支持，但不要用热线代替急救。"
         )
 
     return text, OutputGuardResult(passed=True, action="pass")

@@ -469,13 +469,20 @@ def chat_stream(payload: ChatRequest, user: dict = Depends(_current_user)) -> St
                 "model_backend": backend,
             },
         )
+        buffer_before_emit = prepared.risk.level == "high" or prepared.policy_action in {
+            "crisis_intercept", "boundary_refusal",
+        }
         chunks: list[str] = []
         try:
             for piece in token_iter:
                 chunks.append(piece)
-                yield _sse_event("delta", {"text": piece})
+                if not buffer_before_emit:
+                    yield _sse_event("delta", {"text": piece})
             raw_reply = "".join(chunks).strip()
             final_reply, guard_result = check_output_policy(raw_reply, prepared.risk, prepared.policy_action)
+            if buffer_before_emit:
+                for idx in range(0, len(final_reply), 18):
+                    yield _sse_event("delta", {"text": final_reply[idx : idx + 18]})
             prepared.graph_trace.append(
                 GraphTraceStep(
                     node="output_policy_guard",

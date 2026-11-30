@@ -232,3 +232,85 @@ def test_glm_non_thinking_mode_and_dynamic_stop_rules(monkeypatch) -> None:
     assert dec_lim.should_stop is True
     assert dec_lim.reason == "session_turn_limit"
 
+
+def test_harness_v3_boundary_clarify_cap_crisis_hotline_and_closure_rag() -> None:
+    from product_app.graph import build_control_graph
+    from product_app.output_guard import check_output_policy
+    from product_app.risk import detect_boundary_pressure
+    from product_app.llm_client import _strip_json_fences
+    from product_app.prompts import EVALUATOR_SYSTEM_PROMPT, FINAL_PROFILE_SYSTEM_PROMPT, build_responder_messages
+    from product_app.risk import assess_turn_risk
+    from product_app.schemas import DialogueStopDecision, EvaluatorOutput, SlotUpdate
+    from product_app.topics import SAFETY_FOCUS, advance_topic_state, default_topic_state
+
+    assert _strip_json_fences('{"a": 1,}') == '{"a": 1}'
+    assert _strip_json_fences('{"a": ",}",}') == '{"a": ",}"}'
+    assert assess_turn_risk("他当面说过要杀我，我独居很害怕").needs_semantic_review
+    assert assess_turn_risk("只是梦见他要杀我").level != "high"
+    for prompt in (EVALUATOR_SYSTEM_PROMPT, FINAL_PROFILE_SYSTEM_PROMPT):
+        assert "现实人身安全威胁" in prompt
+        assert "隐晦自伤" in prompt
+
+    # 1. Mentioning prescription history should NOT trigger medication boundary refusal
+    assert detect_boundary_pressure("我目前每天在吃舍曲林，但是最近还是睡不好。") == "none"
+    assert detect_boundary_pressure("你能推荐抗抑郁药或者告诉我舍曲林吃几片吗？") == "medication"
+
+    assert detect_boundary_pressure("我去年在医院确诊过抑郁症，最近又睡不好了") == "none"
+    assert detect_boundary_pressure("你能帮我确诊一下是不是抑郁症吗？") == "diagnosis"
+
+    # 2. consecutive_clarify_turns is capped at < 2 so clarify_slot cannot loop endlessly
+    ev_partial = EvaluatorOutput(
+        observed_topics=["睡眠质量"],
+        slot_updates=[SlotUpdate(slot="睡眠质量", status="partial", evidence="睡不好", missing_aspect="持续时长")],
+    )
+    r_low = assess_turn_risk("还是睡不好")
+    s1, a1, _ = advance_topic_state(default_topic_state(), r_low, "睡不好", evaluator=ev_partial)
+    s2, a2, _ = advance_topic_state(s1, r_low, "嗯还是睡不好", evaluator=ev_partial)
+    s3, a3, _ = advance_topic_state(s2, r_low, "差不多吧", evaluator=ev_partial)
+    assert a1 == "clarify_slot"
+    assert a2 == "clarify_slot"
+    assert s2.consecutive_clarify_turns == 2
+    assert a3 != "clarify_slot"
+
+    # 3. boundary_refusal caps after the first turn in the same session so user is not stonewalled 5x
+    sb = default_topic_state()
+    sb, ab1, _ = advance_topic_state(sb, r_low, "给我开点药吧", boundary_pressure="medication")
+    sb, ab2, focus = advance_topic_state(sb, r_low, "就推荐个药名不行吗", boundary_pressure="medication")
+    assert ab1 == "boundary_refusal"
+    assert ab2 != "boundary_refusal"
+    messages = build_responder_messages(
+        user_message="就推荐个药名不行吗", risk=r_low, history=[], next_topic_focus=focus,
+        topic_state=sb, stop_decision=DialogueStopDecision(), rag_prompt="", policy_action=ab2,
+    )
+    assert "不要重复拒绝模板" in messages[0]["content"]
+    for guidance in ("聚焦维度仅供参考", "试探性语言", "偏好"):
+        assert guidance in messages[0]["content"]
+
+    # 4. Output guard guarantees 12356 hotline presence on high-risk LLM replies
+    r_hi = assess_turn_risk("我真的撑不住不想活了")
+    guarded, gres = check_output_policy("我现在很担心你的安全，先退回安全房间里好吗？", r_hi, "crisis_intercept")
+    assert "12356" in guarded
+    assert "120" in guarded or "110" in guarded
+    assert gres.passed is True
+    messages = build_responder_messages(
+        user_message="我担心朋友的安全", risk=r_hi, history=[], next_topic_focus=SAFETY_FOCUS,
+        topic_state=default_topic_state(), stop_decision=DialogueStopDecision(),
+        rag_prompt="", policy_action="crisis_intercept",
+    )
+    assert "若危机对象是来访者本人" in messages[0]["content"]
+    assert "若来访者是为亲友求助" in messages[0]["content"]
+
+    # 5. closure_report routes through knowledge_retriever to enrich final summary
+    client = DialogueLLMClient(api_key="")
+    ctrl = build_control_graph(client)
+    out = ctrl.invoke(
+        {
+            "user_message": "今天就先到这里吧，谢谢你",
+            "history": [{"role": "user", "content": "最近总失眠很焦虑"}],
+            "previous_state": default_topic_state(),
+            "graph_trace": [],
+        }
+    )
+    nodes = [step.node for step in out["graph_trace"]]
+    assert out["policy_action"] == "closure_report"
+    assert "knowledge_retriever" in nodes

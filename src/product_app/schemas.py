@@ -260,6 +260,8 @@ class ConversationTopicState(BaseModel):
     last_conflict: str = ""
     total_user_turns: int = 0
     stagnant_turns: int = 0
+    consecutive_clarify_turns: int = 0
+    boundary_refusal_count: int = 0
 
 
 class DialogueStopDecision(BaseModel):

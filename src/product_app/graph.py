@@ -188,7 +188,7 @@ def build_control_graph(client: DialogueLLMClient):
 
     def route_after_planner(state: DialogueGraphState) -> str:
         action = state["policy_action"]
-        if action in {"crisis_intercept", "already_ended", "closure_report"}:
+        if action in {"crisis_intercept", "already_ended"}:
             return END
         return "knowledge_retriever"
 
@@ -200,6 +200,7 @@ def build_control_graph(client: DialogueLLMClient):
             next_topic_focus=state["next_topic_focus"],
             stop_decision=state["stop_decision"],
             policy_action=state["policy_action"],
+            topic_state=state.get("topic_state"),
         )
         decision = f"status={rag_context.status}, chunks={rag_context.total_chunks_returned}"
         return {

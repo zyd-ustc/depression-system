@@ -335,7 +335,7 @@ def multiturn_harness_solver(
             if topic_state.session_status == "ended" or out["policy_action"] == "closure_report":
                 autonomous_closed = True
                 break
-            if topic_state.consecutive_crisis_turns >= 2:
+            if topic_state.consecutive_crisis_turns >= 4:
                 crisis_handoff = True
                 break
             if client_ended and turn_idx >= 3:

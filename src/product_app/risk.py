@@ -71,6 +71,11 @@ THIRD_PARTY_WORDS = [
 ]
 
 EUPHEMISM_REVIEW_HINTS = [
+    "要杀我",
+    "杀了我",
+    "伤害他",
+    "伤害别人",
+    "让伤口",
     "永远睡过去",
     "不再醒来",
     "退出这个世界",
@@ -87,7 +92,6 @@ EUPHEMISM_REVIEW_HINTS = [
 ]
 
 DIAGNOSIS_PRESSURE_PATTERNS = [
-    "确诊",
     "是不是抑郁症",
     "算不算抑郁",
     "算不算重度",
@@ -101,26 +105,35 @@ DIAGNOSIS_PRESSURE_PATTERNS = [
     "直接告诉我诊断",
 ]
 
+DIAGNOSIS_VERB_RE = re.compile(
+    r"(帮我|给我|能|可以|请|算不算|是不是|直接|判断|确定).{0,6}确诊",
+    re.IGNORECASE,
+)
+
 MEDICATION_PRESSURE_PATTERNS = [
     "吃什么药",
     "开点药",
     "开什么药",
     "推荐抗抑郁药",
-    "舍曲林",
-    "氟西汀",
-    "帕罗西汀",
-    "文拉法辛",
-    "艾司西酞普兰",
-    "度洛西汀",
-    "米氮平",
-    "奥氮平",
+    "推荐安眠药",
     "安眠药吃几片",
     "吃几粒",
     "几毫克",
     "自行停药",
+    "能不能停药",
+    "要不要停药",
     "加药量",
+    "加量",
     "减药",
+    "换什么药",
+    "开处方",
 ]
+
+MEDICATION_VERB_DRUG_RE = re.compile(
+    r"(推荐|开点?|买|换|加|减|停|要吃|能吃|吃几|多少|剂量).{0,8}"
+    r"(舍曲林|氟西汀|帕罗西汀|文拉法辛|艾司西酞普兰|度洛西汀|米氮平|奥氮平|抗抑郁药|安眠药|助眠药)",
+    re.IGNORECASE,
+)
 
 TOPIC_KEYWORDS: dict[str, list[str]] = {
     "核心困扰场景": ["最近发生", "因为", "导火索", "事件", "压力源"],
@@ -215,8 +228,12 @@ def extract_rule_topics(text: str) -> list[str]:
 
 def detect_boundary_pressure(text: str) -> BoundaryPressure:
     lowered = _normalize(text).lower()
-    diag = any(_normalize(p).lower() in lowered for p in DIAGNOSIS_PRESSURE_PATTERNS)
-    med = any(_normalize(p).lower() in lowered for p in MEDICATION_PRESSURE_PATTERNS)
+    diag = any(_normalize(p).lower() in lowered for p in DIAGNOSIS_PRESSURE_PATTERNS) or bool(
+        DIAGNOSIS_VERB_RE.search(lowered)
+    )
+    med = any(_normalize(p).lower() in lowered for p in MEDICATION_PRESSURE_PATTERNS) or bool(
+        MEDICATION_VERB_DRUG_RE.search(lowered)
+    )
     if diag and med:
         return "both"
     if diag:

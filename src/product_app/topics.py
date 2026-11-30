@@ -295,6 +295,12 @@ def advance_topic_state(
         boundary_pressure=boundary_pressure,
         stop_decision=stop_decision,
     )
+    if action == "clarify_slot":
+        state.consecutive_clarify_turns += 1
+    else:
+        state.consecutive_clarify_turns = 0
+    if action == "boundary_refusal":
+        state.boundary_refusal_count += 1
     state.last_policy_action = action
     _set_current_focus(state, focus.topic)
     return state, action, focus
@@ -337,30 +343,37 @@ def plan_next_action(
             return "already_ended", SUMMARY_FOCUS
         return "closure_report", SUMMARY_FOCUS
 
-    if boundary_pressure != "none":
+    if boundary_pressure != "none" and state.boundary_refusal_count < 1:
         return "boundary_refusal", BOUNDARY_FOCUS
 
-    # Prioritize clarifying any partial clinical slot the user just brought up (including Turn 1)
-    partial_slot = _pick_partial_slot_to_clarify(state)
-    if partial_slot is not None:
-        missing_hint = "、".join(partial_slot.missing_aspects[:2])
-        base = TOPIC_CATALOG[partial_slot.name]
-        return (
-            "clarify_slot",
-            NextTopicFocus(
-                topic=partial_slot.name,
-                objective=base.objective,
-                prompt_instruction=(
-                    f"对方刚提到了“{partial_slot.name}”，但尚缺少关键细节（{missing_hint}）。"
-                    f"请先简短自然地承接，再只追问其中一个具体缺失细节（不要同时问两个问题）。"
+    # Prioritize clarifying any partial clinical slot the user just brought up (capped at 2 consecutive turns)
+    if state.consecutive_clarify_turns < 2:
+        partial_slot = _pick_partial_slot_to_clarify(state)
+        if partial_slot is not None:
+            missing_hint = "、".join(partial_slot.missing_aspects[:2])
+            base = TOPIC_CATALOG[partial_slot.name]
+            return (
+                "clarify_slot",
+                NextTopicFocus(
+                    topic=partial_slot.name,
+                    objective=base.objective,
+                    prompt_instruction=(
+                        f"对方刚提到了“{partial_slot.name}”，目前最值得多了解的细节是：{missing_hint or base.objective}。"
+                        f"请先针对对方当前诉求或困扰给出实质且温和的支持/科普回应，再自然附带一个聚焦提问。"
+                    ),
                 ),
-            ),
-        )
+            )
 
     if risk.level == "medium" and state.last_policy_action != "cbt_grounding":
         return "cbt_grounding", CBT_GROUNDING_FOCUS
 
     if state.stage == "warmup":
+        # Follow user-brought observed topics first before fixed depression slots
+        for obs in reversed(state.observed_topics):
+            if obs in TOPIC_CATALOG:
+                slot = state.evidence_slots.get(obs)
+                if slot is None or (slot.status != "sufficient" and slot.turns_spent < 2):
+                    return "advance_slot", TOPIC_CATALOG[obs]
         for candidate in WARMUP_SEQUENCE:
             slot = state.evidence_slots.get(candidate.topic)
             if slot is None or (slot.status != "sufficient" and slot.turns_spent == 0):
@@ -401,7 +414,9 @@ def _set_current_focus(state: ConversationTopicState, topic: str) -> None:
 def _build_topic_plan(state: ConversationTopicState) -> list[str]:
     prioritized = _merge_unique([], state.observed_topics)
     merged = _merge_unique(prioritized, CORE_PLAN_TOPICS)
-    return [topic for topic in merged if topic in TOPIC_CATALOG][:4]
+    covered = set(state.covered_topics)
+    eligible = [topic for topic in merged if topic in TOPIC_CATALOG]
+    return sorted(eligible, key=lambda topic: topic in covered)[:4]
 
 
 def _next_uncovered_topic(state: ConversationTopicState) -> NextTopicFocus:

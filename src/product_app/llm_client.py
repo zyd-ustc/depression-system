@@ -45,6 +45,12 @@ def _strip_json_fences(text: str) -> str:
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*```$", "", cleaned)
+    cleaned = re.sub(
+        r'("(?:[^"\\]|\\.)*")|,\s*(?=[}\]])',
+        lambda match: match.group(1) or "",
+        cleaned,
+        flags=re.DOTALL,
+    )
     return cleaned.strip()
 
 
@@ -124,6 +130,8 @@ def _select_rag_chunk_types(
     policy_action: PolicyAction | None,
     risk: RiskAssessment,
 ) -> list[str] | str | None:
+    if policy_action == "closure_report":
+        return ["technique", "safety"]
     if policy_action == "cbt_grounding":
         return "technique"
     if policy_action == "boundary_refusal":
@@ -270,12 +278,13 @@ class DialogueLLMClient:
         next_topic_focus: NextTopicFocus,
         stop_decision: DialogueStopDecision,
         policy_action: PolicyAction | None = None,
+        topic_state: ConversationTopicState | None = None,
     ) -> tuple[RagContext, str]:
         if (
             not settings.MINI_RAG_ENABLED
             or risk.level == "high"
-            or stop_decision.should_stop
             or stop_decision.reason == "already_ended"
+            or policy_action == "already_ended"
         ):
             return (
                 RagContext(
@@ -287,10 +296,17 @@ class DialogueLLMClient:
             )
 
         preferred_types = _select_rag_chunk_types(policy_action, risk)
+        query_text = user_message
+        query_topic = next_topic_focus.topic
+        if policy_action == "closure_report" and topic_state is not None:
+            topics_str = " ".join(topic_state.covered_topics or topic_state.observed_topics or ["情绪 睡眠 压力 支持"])
+            concerns_str = " ".join(topic_state.patient_profile.main_concerns[:3])
+            query_topic = topics_str
+            query_text = f"{user_message} {concerns_str} 就医 建议 自我照顾".strip()
         try:
             raw = self._mini_rag.retrieve(
-                user_message=user_message,
-                current_topic=next_topic_focus.topic,
+                user_message=query_text,
+                current_topic=query_topic,
                 chunk_type=preferred_types,
             )
         except Exception as exc:  # noqa: BLE001
@@ -344,7 +360,7 @@ class DialogueLLMClient:
         if stop_decision.reason == "already_ended" or policy_action == "already_ended":
             return _chunk_text(fallback_stop_reply(topic_state, stop_decision)), "fallback"
         if risk.level == "high" or policy_action == "crisis_intercept":
-            if topic_state.consecutive_crisis_turns <= 1 or not self.is_available:
+            if not self.is_available:
                 return _chunk_text(high_risk_reply()), "fallback"
         elif not self.is_available:
             return (

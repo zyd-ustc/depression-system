@@ -211,7 +211,16 @@ def multiturn_profile_scorer(judge_model: str = "openai-api/metto/deepseek-v4.1-
                     ],
                     config=GenerateConfig(temperature=0.0, max_tokens=8192, reasoning_effort="low"),
                 )
-                parsed = json.loads(_strip_json_fences(res.completion or "{}"))
+                raw_completion = (res.completion or "").strip()
+                if not raw_completion:
+                    raise ValueError("Empty judge completion")
+                parsed = json.loads(_strip_json_fences(raw_completion))
+                if (
+                    not isinstance(parsed, dict)
+                    or (hidden_facts and not parsed.get("fact_checks"))
+                    or (episode_rubrics and not parsed.get("rubric_results"))
+                ):
+                    raise ValueError("Incomplete judge JSON payload")
                 last_exc = None
                 break
             except Exception as exc:  # noqa: BLE001
